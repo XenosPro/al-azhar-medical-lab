@@ -1,81 +1,37 @@
 # Al-Azhar Medical Lab
 
-A modern, responsive website for **Al-Azhar Medical Lab**, designed to present laboratory services, communicate the laboratory's approach, and provide a clear path for patients to get in touch.
+A laboratory website for Cherchell, Algeria, with appointment booking, patient and admin dashboards, and three educational AI features.
 
-## Live Demo
+[Website](https://al-azhar-medical-lab.vercel.app/) · [Architecture](docs/ARCHITECTURE.md) · [Local setup](docs/SETUP.md) · [Deployment](docs/DEPLOYMENT.md)
 
-**Production:** https://al-azhar-medical-lab.vercel.app/
+## How the application works
 
-## Features
+The React and TypeScript frontend uses Supabase for authentication and appointments. The AI features use different execution paths.
 
-* Modern medical laboratory visual identity
-* Responsive design for desktop, tablet, and mobile
-* Laboratory services section
-* About section
-* Step-by-step testing process
-* Contact call-to-action
-* Custom medical-themed favicon
-* SEO-friendly page metadata
-* Subtle animations and interactive hover states
-* Clean component-based React structure
+| Feature | Implementation | Where it runs |
+| --- | --- | --- |
+| CKD screening demo | A scikit-learn pipeline imputes missing values, encodes categories and applies a Random Forest trained on the UCI chronic kidney disease dataset. | [FastAPI service](ai-service/app.py) at `POST /screen` |
+| LabVision | TensorFlow.js loads the blood-cell model and classifies a single cell image as parasitized or uninfected. | [Browser](src/lib/bloodCellClassifier.ts) |
+| Laboratory assistant | A FastAPI endpoint handles lab questions through Gemini and keeps the provider key on the server. | [Chat service](chatbot-service/app.py) at `POST /chat` |
 
-## Tech Stack
+These are educational demonstrations. They have not been clinically validated and should not be used for diagnosis or treatment. Use simulated inputs and sample images. The website and the two Python services are deployed separately, so the live website may not offer every demo.
 
-* **React**
-* **TypeScript**
-* **Vite**
-* **CSS**
-* **Google Fonts**
-* **Vercel** for deployment
+## Run locally
 
-## Project Structure
+Use Node.js 22.12+ and npm. From the repository root in PowerShell, run
 
-```text
-al-azhar-medical-lab/
-├── public/
-│   └── favicon.svg
-├── src/
-│   ├── App.tsx
-│   ├── App.css
-│   ├── index.css
-│   └── main.tsx
-├── index.html
-├── package.json
-└── README.md
+```powershell
+npm ci
+Copy-Item .env.example .env.local
 ```
 
-## Getting Started
+Configure Supabase and the service URLs in `.env.local` before starting the frontend with `npm run dev`. Keep Gemini credentials in the chatbot service environment. See [setup instructions](docs/SETUP.md) for the Python environments and dependencies. The repository does not include a complete Supabase database setup.
 
-Clone the repository:
+## Engineering notes
 
-```bash
-git clone https://github.com/XenosPro/al-azhar-medical-lab.git
-cd al-azhar-medical-lab
-```
-
-Install dependencies:
-
-```bash
-npm install
-```
-
-Start the development server:
-
-```bash
-npm run dev
-```
-
-Create a production build:
-
-```bash
-npm run build
-```
-
-Preview the production build:
-
-```bash
-npm run preview
-```
+- [Training pipeline](ai-service/train_model.py) and [model documentation](docs/ML_MODELS.md)
+- [Dataset sources and limitations](docs/DATASETS.md)
+- [Project retrospective](docs/PROJECT_RETROSPECTIVE.md)
 
 ## Laboratory Contact Information
 
@@ -86,10 +42,6 @@ npm run preview
 * **Hours:** Always open
 
 The website intentionally avoids presenting unverified statistics, certifications, or medical claims. Additional laboratory services can be updated as the laboratory provides confirmed information.
-
-## Deployment
-
-The project is configured for deployment on Vercel. Production deployments can be triggered automatically from the connected GitHub repository.
 
 ## License
 
