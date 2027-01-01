@@ -1,118 +1,21 @@
-﻿import { useEffect, useMemo, useState } from 'react'
+﻿import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { supabase } from '../lib/supabase'
+import { demo, patient, type Appointment } from '../lib/demo'
 import './Dashboard.css'
-
-type Appointment = {
-  id: string
-  service: string
-  appointment_date: string
-  appointment_time: string
-  status: 'pending' | 'confirmed' | 'completed' | 'cancelled'
-  notes: string | null
-  created_at: string
-}
 
 function Dashboard() {
   const navigate = useNavigate()
+  const [appointments, setAppointments] = useState(demo.mine)
 
-  const [user, setUser] = useState<any>(null)
-  const [appointments, setAppointments] = useState<Appointment[]>([])
-  const [loading, setLoading] = useState(true)
-  const [cancellingId, setCancellingId] = useState<string | null>(null)
-  const [actionError, setActionError] = useState('')
-  const [isAdmin, setIsAdmin] = useState(false)
-
-  useEffect(() => {
-    loadDashboard()
-  }, [])
-
-  useEffect(() => {
-    const checkAdmin = async () => {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession()
-
-      if (!session) {
-        return
-      }
-
-      const { data, error } = await supabase.rpc('is_admin')
-
-      if (error) {
-        console.error('Admin check failed:', error)
-        return
-      }
-
-      setIsAdmin(data === true)
-    }
-
-    checkAdmin()
-  }, [])
-
-  async function loadDashboard() {
-    setLoading(true)
-
-    const {
-      data: { user },
-    } = await supabase.auth.getUser()
-
-    if (!user) {
-      navigate('/login')
-      return
-    }
-
-    setUser(user)
-
-    const { data, error } = await supabase
-      .from('appointments')
-      .select(
-        'id, service, appointment_date, appointment_time, status, notes, created_at',
-      )
-      .eq('user_id', user.id)
-      .order('appointment_date', { ascending: true })
-      .order('appointment_time', { ascending: true })
-
-    if (!error && data) {
-      setAppointments(data as Appointment[])
-    }
-
-    setLoading(false)
-  }
-
-  async function handleSignOut() {
-    await supabase.auth.signOut()
+  function handleSignOut() {
+    demo.exit()
     navigate('/login')
   }
 
-  async function handleCancel(id: string) {
-    if (!window.confirm('Cancel this appointment request?')) return
-
-    setActionError('')
-    setCancellingId(id)
-
-    const { data, error } = await supabase
-      .from('appointments')
-      .update({ status: 'cancelled' })
-      .eq('id', id)
-      .select('id')
-
-    setCancellingId(null)
-
-    if (error || !data || data.length === 0) {
-      setActionError(
-        'We could not cancel this appointment. It may already be confirmed. Please call the laboratory.',
-      )
-      return
-    }
-
-    setAppointments((current) =>
-      current.map((appointment) =>
-        appointment.id === id
-          ? { ...appointment, status: 'cancelled' }
-          : appointment,
-      ),
-    )
+  function handleCancel(id: string) {
+    if (!window.confirm('Cancel this demo appointment?')) return
+    demo.update(id, 'cancelled')
+    setAppointments(demo.mine())
   }
 
   const upcomingAppointments = useMemo(
@@ -133,10 +36,7 @@ function Dashboard() {
     [appointments],
   )
 
-  const displayName =
-    user?.user_metadata?.full_name ||
-    user?.email?.split('@')[0] ||
-    'Patient'
+  const displayName = patient.name
 
   function formatDate(date: string) {
     return new Date(`${date}T00:00:00`).toLocaleDateString('en-US', {
@@ -162,15 +62,6 @@ function Dashboard() {
     return status.charAt(0).toUpperCase() + status.slice(1)
   }
 
-  if (loading) {
-    return (
-      <main className="dashboard-loading">
-        <div className="dashboard-loader" />
-        <p>Loading your dashboard...</p>
-      </main>
-    )
-  }
-
   return (
     <main className="dashboard-page">
       <header className="dashboard-header">
@@ -188,16 +79,11 @@ function Dashboard() {
           </Link>
 
           <div className="dashboard-header-actions">
-            <span className="dashboard-user-email">{user?.email}</span>
+            <span className="dashboard-user-email">{patient.email}</span>
 
-            {isAdmin && (
-              <Link
-                to="/admin-dashboard"
-                className="dashboard-admin-button"
-              >
-                Admin Dashboard
-              </Link>
-            )}
+            <Link to="/admin-dashboard" className="dashboard-admin-button">
+              Admin Dashboard
+            </Link>
 
             <button
               type="button"
@@ -221,8 +107,8 @@ function Dashboard() {
               </h1>
 
               <p className="dashboard-welcome-text">
-                Manage your appointments and keep track of your laboratory
-                visits from one secure place.
+                Explore sample visits and switch to the admin dashboard.
+                Reload to reset this demo.
               </p>
             </div>
 
@@ -314,12 +200,6 @@ function Dashboard() {
                 </Link>
               </div>
 
-              {actionError && (
-                <p className="dashboard-action-error" role="alert">
-                  {actionError}
-                </p>
-              )}
-
               {upcomingAppointments.length === 0 ? (
                 <div className="dashboard-empty">
                   <div className="dashboard-empty-icon">＋</div>
@@ -386,11 +266,8 @@ function Dashboard() {
                             type="button"
                             className="appointment-cancel"
                             onClick={() => handleCancel(appointment.id)}
-                            disabled={cancellingId === appointment.id}
                           >
-                            {cancellingId === appointment.id
-                              ? 'Cancelling...'
-                              : 'Cancel request'}
+                            Cancel request
                           </button>
                         )}
                       </div>
@@ -421,7 +298,7 @@ function Dashboard() {
 
                   <div>
                     <span>Email</span>
-                    <strong>{user?.email}</strong>
+                    <strong>{patient.email}</strong>
                   </div>
 
                   <div>
@@ -439,9 +316,9 @@ function Dashboard() {
 
                 <div>
                   <p>Need assistance?</p>
-                  <span>Contact the laboratory directly.</span>
+                  <span>Explore the demo workflow.</span>
 
-                  <a href="tel:0671333371">0671 33 33 71 →</a>
+                  <Link to="/book-appointment">Try booking →</Link>
                 </div>
               </div>
             </aside>

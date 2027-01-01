@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { supabase } from "../lib/supabase";
+import { Link } from "react-router-dom";
 import {
   classifyBloodCell,
   type BloodCellResult,
@@ -12,8 +11,6 @@ const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const ALLOWED_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
 
 export default function LabVision() {
-  const navigate = useNavigate();
-  const [authState, setAuthState] = useState<"checking" | "ready" | "error">("checking");
   const [file, setFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState("");
   const [result, setResult] = useState<BloodCellResult | null>(null);
@@ -23,35 +20,12 @@ export default function LabVision() {
 
   useEffect(() => {
     mounted.current = true;
-    let active = true;
-    supabase.auth.getSession()
-      .then(({ data, error: authError }) => {
-        if (!active) return;
-        if (authError) throw authError;
-        if (!data.session) {
-          navigate("/login", { replace: true });
-          return;
-        }
-        setAuthState("ready");
-      })
-      .catch(() => {
-        if (active) setAuthState("error");
-      });
-    return () => {
-      active = false;
-      mounted.current = false;
-    };
-  }, [navigate]);
+    return () => { mounted.current = false; };
+  }, []);
 
   useEffect(() => {
-    if (!file) {
-      setPreviewUrl("");
-      return;
-    }
-    const url = URL.createObjectURL(file);
-    setPreviewUrl(url);
-    return () => URL.revokeObjectURL(url);
-  }, [file]);
+    if (previewUrl) return () => URL.revokeObjectURL(previewUrl);
+  }, [previewUrl]);
 
   function selectImage(event: ChangeEvent<HTMLInputElement>) {
     const selected = event.target.files?.[0] ?? null;
@@ -59,6 +33,7 @@ export default function LabVision() {
     if (!selected) return;
     setResult(null);
     setError("");
+    setPreviewUrl("");
     setFile(null);
     if (!ALLOWED_TYPES.has(selected.type)) {
       setError("Choose a PNG, JPG, JPEG, or WebP image.");
@@ -68,6 +43,7 @@ export default function LabVision() {
       setError("Image must be 10 MB or smaller.");
       return;
     }
+    setPreviewUrl(URL.createObjectURL(selected));
     setFile(selected);
   }
 
@@ -90,25 +66,10 @@ export default function LabVision() {
 
   function clearImage() {
     if (busy) return;
+    setPreviewUrl("");
     setFile(null);
     setResult(null);
     setError("");
-  }
-
-  if (authState === "checking") {
-    return (
-      <main className="lab-vision-page lab-vision-auth-state">
-        <p role="status">Checking secure session…</p>
-      </main>
-    );
-  }
-  if (authState === "error") {
-    return (
-      <main className="lab-vision-page lab-vision-auth-state">
-        <p role="alert">Unable to verify your session. Please refresh and try again.</p>
-        <Link to="/login">Go to sign in</Link>
-      </main>
-    );
   }
 
   return (

@@ -1,61 +1,18 @@
 ﻿import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link } from 'react-router-dom'
-import { supabase } from '../lib/supabase'
+import { Link, useNavigate } from 'react-router-dom'
+import { demo, patient, samplePassword } from '../lib/demo'
 import './Register.css'
 
 function Register() {
-  const [fullName, setFullName] = useState('')
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [confirmPassword, setConfirmPassword] = useState('')
-
+  const navigate = useNavigate()
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
 
-  const [error, setError] = useState('')
-  const [success, setSuccess] = useState('')
-  const [loading, setLoading] = useState(false)
-
-  async function handleRegister(event: FormEvent) {
+  function handleRegister(event: FormEvent) {
     event.preventDefault()
-
-    setError('')
-    setSuccess('')
-
-    if (password !== confirmPassword) {
-      setError('Passwords do not match.')
-      return
-    }
-
-    if (password.length < 6) {
-      setError('Password must be at least 6 characters.')
-      return
-    }
-
-    setLoading(true)
-
-    const { error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        data: {
-          full_name: fullName,
-        },
-      },
-    })
-
-    if (error) {
-      setError(error.message)
-      setLoading(false)
-      return
-    }
-
-    setSuccess(
-      'Account created successfully. Please check your email to confirm your account.',
-    )
-
-    setLoading(false)
+    demo.enter()
+    navigate('/dashboard', { replace: true })
   }
 
   return (
@@ -87,8 +44,8 @@ function Register() {
             </h1>
 
             <p>
-              Create your secure patient account and make managing your
-              laboratory visits simpler.
+              Preview the patient portal using a fictional profile
+              and sample laboratory visits.
             </p>
 
             <div className="register-feature-list">
@@ -137,7 +94,7 @@ function Register() {
               <h2>Welcome.</h2>
 
               <p>
-                Create your patient account to manage your appointments.
+                Preview registration with sample details. No account will be created.
               </p>
             </div>
 
@@ -151,10 +108,10 @@ function Register() {
                   <input
                     id="full-name"
                     type="text"
-                    value={fullName}
-                    onChange={(event) => setFullName(event.target.value)}
+                    readOnly
+                    value={patient.name}
                     placeholder="Your full name"
-                    autoComplete="name"
+                    autoComplete="off"
                     required
                   />
                 </div>
@@ -169,10 +126,10 @@ function Register() {
                   <input
                     id="register-email"
                     type="email"
-                    value={email}
-                    onChange={(event) => setEmail(event.target.value)}
+                    readOnly
+                    value={patient.email}
                     placeholder="you@example.com"
-                    autoComplete="email"
+                    autoComplete="off"
                     required
                   />
                 </div>
@@ -199,10 +156,10 @@ function Register() {
                   <input
                     id="register-password"
                     type={showPassword ? 'text' : 'password'}
-                    value={password}
-                    onChange={(event) => setPassword(event.target.value)}
+                    readOnly
+                    value={samplePassword}
                     placeholder="At least 6 characters"
-                    autoComplete="new-password"
+                    autoComplete="off"
                     minLength={6}
                     required
                   />
@@ -232,48 +189,22 @@ function Register() {
                   <input
                     id="confirm-password"
                     type={showConfirmPassword ? 'text' : 'password'}
-                    value={confirmPassword}
-                    onChange={(event) =>
-                      setConfirmPassword(event.target.value)
-                    }
+                    readOnly
+                    value={samplePassword}
                     placeholder="Enter your password again"
-                    autoComplete="new-password"
+                    autoComplete="off"
                     minLength={6}
                     required
                   />
                 </div>
               </div>
 
-              {error && (
-                <div className="register-message register-error">
-                  <span>!</span>
-                  <p>{error}</p>
-                </div>
-              )}
-
-              {success && (
-                <div className="register-message register-success">
-                  <span>✓</span>
-                  <p>{success}</p>
-                </div>
-              )}
-
               <button
                 type="submit"
                 className="register-submit"
-                disabled={loading}
               >
-                {loading ? (
-                  <>
-                    <span className="register-spinner" />
-                    Creating account...
-                  </>
-                ) : (
-                  <>
-                    Create account
-                    <span>→</span>
-                  </>
-                )}
+                Enter demo
+                <span>→</span>
               </button>
             </form>
 

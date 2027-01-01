@@ -1,5 +1,17 @@
 # Al-Azhar Medical Lab
 
+## Portfolio demo branch
+
+Run `npm ci` and `npm run dev` without an environment file. Only the Vite frontend is needed. The original architecture and setup notes below describe the full application on main.
+
+- Choose Patient Sign In → Enter demo to explore a fictional patient and the admin dashboard. Registration opens the same sample profile. No credentials are required.
+- Try booking as a guest or a sample patient. Only the service, date and time are selectable. Appointments and status changes live in this page's memory. Reload to reset.
+- Lab AI switches between two read-only examples with illustrative percentages. The chat uses local scripted replies and clears on close. Neither calls a remote service. LabVision still runs the real TensorFlow.js model locally. Use only nonclinical sample images.
+- The demo never connects to Supabase, Render or Gemini. Original Pexels imagery and Google Fonts still use external asset requests. Hosting logs may include ordinary request metadata.
+- This branch does not alter existing accounts, data, database policies or deployments. Do not use it to accept real appointment requests.
+
+## Original application
+
 A laboratory website for Cherchell, Algeria, with appointment booking, patient and admin dashboards, and three educational AI features.
 
 [Website](https://al-azhar-medical-lab.vercel.app/) · [Architecture](docs/ARCHITECTURE.md) · [Local setup](docs/SETUP.md) · [Deployment](docs/DEPLOYMENT.md)

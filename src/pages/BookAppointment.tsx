@@ -1,6 +1,6 @@
 ﻿import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { supabase } from '../lib/supabase'
+import { demo, guest, localDate, patient } from '../lib/demo'
 import './BookAppointment.css'
 
 const services = [
@@ -29,92 +29,37 @@ const timeSlots = [
 function BookAppointment() {
   const navigate = useNavigate()
 
-  const [userId, setUserId] = useState<string | null>(null)
-  const [guestName, setGuestName] = useState('')
-  const [guestPhone, setGuestPhone] = useState('')
+  const userId = demo.signedIn() ? patient.id : null
   const [service, setService] = useState('')
   const [date, setDate] = useState('')
   const [time, setTime] = useState('')
-  const [notes, setNotes] = useState('')
+  const notes = ''
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
-  const [loading, setLoading] = useState(false)
-  const [checkingUser, setCheckingUser] = useState(true)
 
   useEffect(() => {
-    checkUser()
-  }, [])
+    if (!success) return
+    const timer = window.setTimeout(() => navigate(userId ? '/dashboard' : '/'), 2200)
+    return () => window.clearTimeout(timer)
+  }, [navigate, success, userId])
 
-  // Login is optional: a signed-in patient is linked to the appointment,
-  // anyone else books as a guest.
-  async function checkUser() {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser()
-
-    setUserId(user?.id ?? null)
-    setCheckingUser(false)
-  }
-
-  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
     setError('')
-    setSuccess('')
+    if (success) return
 
     if (!service || !date || !time) {
       setError('Please complete all required fields.')
       return
     }
 
-    if (!userId && (!guestName.trim() || !guestPhone.trim())) {
-      setError('Please enter your full name and phone number.')
-      return
-    }
-
-    setLoading(true)
-
-    const { error } = await supabase.from('appointments').insert({
-      user_id: userId,
-      guest_name: userId ? null : guestName.trim(),
-      guest_phone: userId ? null : guestPhone.trim(),
-      service,
-      appointment_date: date,
-      appointment_time: time,
-      notes: notes.trim() || null,
-      status: 'pending',
-    })
-
-    if (error) {
-      setError(error.message)
-      setLoading(false)
-      return
-    }
-
-    setSuccess(
-      userId
-        ? 'Your appointment request has been submitted successfully.'
-        : 'Your appointment request has been submitted. The laboratory will contact you by phone to confirm.',
-    )
-
-    setLoading(false)
-
-    setTimeout(() => {
-      navigate(userId ? '/dashboard' : '/')
-    }, 2200)
+    demo.book(service, date, time)
+    setSuccess('Demo booking added in this tab. No appointment was sent.')
   }
 
-  const today = new Date().toISOString().split('T')[0]
+  const today = localDate()
   const homeLink = userId ? '/dashboard' : '/'
-
-  if (checkingUser) {
-    return (
-      <main className="booking-loading">
-        <div className="booking-loader" />
-        <p>Preparing your appointment form...</p>
-      </main>
-    )
-  }
 
   return (
     <main className="booking-page">
@@ -153,8 +98,7 @@ function BookAppointment() {
           </h1>
 
           <p>
-            Select your preferred service, date, and time. Your request will
-            be submitted to the laboratory for confirmation.
+            Choose a service, date and time for a simulated visit. Refresh to reset the demo.
           </p>
 
           <div className="booking-info-list">
@@ -178,12 +122,12 @@ function BookAppointment() {
               <span className="booking-info-icon">↗</span>
               <div>
                 <strong>
-                  {userId ? 'Easy management' : 'Confirmation by phone'}
+                  {userId ? 'Easy management' : 'Simulated confirmation'}
                 </strong>
                 <small>
                   {userId
                     ? 'Track your request from your dashboard.'
-                    : 'The laboratory will call you to confirm.'}
+                    : 'No phone call will be made.'}
                 </small>
               </div>
             </div>
@@ -206,7 +150,7 @@ function BookAppointment() {
 
             <span className="booking-secure">
               <i />
-              Secure
+              Demo
             </span>
           </div>
 
@@ -222,9 +166,8 @@ function BookAppointment() {
                   <input
                     id="guestName"
                     type="text"
-                    value={guestName}
-                    onChange={(event) => setGuestName(event.target.value)}
-                    autoComplete="name"
+                    readOnly value={guest.name}
+                    autoComplete="off"
                     maxLength={100}
                     required
                   />
@@ -239,10 +182,9 @@ function BookAppointment() {
                   <input
                     id="guestPhone"
                     type="tel"
-                    value={guestPhone}
-                    onChange={(event) => setGuestPhone(event.target.value)}
-                    autoComplete="tel"
-                    placeholder="0671 33 33 71"
+                    readOnly value={guest.phone}
+                    autoComplete="off"
+                    placeholder="Demo phone"
                     maxLength={20}
                     required
                   />
@@ -320,9 +262,8 @@ function BookAppointment() {
 
               <textarea
                 id="notes"
-                value={notes}
-                onChange={(event) => setNotes(event.target.value)}
-                placeholder="Add any information you would like the laboratory to know..."
+                readOnly value={notes}
+                placeholder="Notes are disabled in this demo."
                 rows={4}
                 maxLength={500}
               />
@@ -349,24 +290,13 @@ function BookAppointment() {
             <button
               type="submit"
               className="booking-submit"
-              disabled={loading || Boolean(success)}
+              disabled={Boolean(success)}
             >
-              {loading ? (
-                <>
-                  <span className="booking-spinner" />
-                  Submitting request...
-                </>
-              ) : (
-                <>
-                  Submit appointment request
-                  <span>→</span>
-                </>
-              )}
+              {success ? 'Demo booking added' : 'Try demo booking'}
             </button>
 
             <p className="booking-disclaimer">
-              Submitting this form creates a pending appointment request.
-              The laboratory may contact you to confirm the appointment.
+              This demo uses fictional details. No appointment is reserved.
             </p>
           </form>
         </div>

@@ -6,14 +6,21 @@ type Message = {
   content: string
 }
 
-const API_URL =
-  import.meta.env.VITE_CHATBOT_API_URL ||
-  'https://al-azhar-medical-lab-chatbot.onrender.com/chat'
+function replyTo(question: string) {
+  if (/book|appointment|visit/i.test(question))
+    return 'Choose Book Appointment, select a service and time, then try a demo booking. No request goes to the lab.'
+  if (/location|located|address|where/i.test(question))
+    return 'The laboratory is on Rue Frères Saadoun in Cherchell, Algeria.'
+  if (/service|test|offer/i.test(question))
+    return 'The demo includes blood tests, urine tests and routine laboratory tests.'
+  if (/hours|open/i.test(question)) return 'Check with the laboratory directly for current opening hours.'
+  return 'I can explain the demo, services, location and booking steps. Please keep personal and medical details private.'
+}
 
 const initialMessage: Message = {
   role: 'assistant',
   content:
-    'Welcome to Al-Azhar Medical Lab. I can help you find information about our services, location, contact details, and appointments. How can I help you?',
+    'Welcome! This is a local demo. Ask about services, location or booking. Please do not enter personal details.',
 }
 
 const suggestions = [
@@ -26,70 +33,34 @@ export default function Chatbot() {
   const [isOpen, setIsOpen] = useState(false)
   const [messages, setMessages] = useState<Message[]>([initialMessage])
   const [input, setInput] = useState('')
-  const [isLoading, setIsLoading] = useState(false)
-  const [error, setError] = useState('')
   const bottomRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }, [messages, isLoading, isOpen])
+  }, [messages, isOpen])
 
-  async function sendMessage(text = input) {
-    const content = text.trim()
-
-    if (!content || isLoading) return
-
-    const nextMessages: Message[] = [
-      ...messages,
-      { role: 'user', content },
-    ]
-
-    setMessages(nextMessages)
-    setInput('')
-    setError('')
-    setIsLoading(true)
-
-    try {
-      const response = await fetch(API_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          messages: nextMessages.slice(-12),
-        }),
-      })
-
-      const data = await response.json().catch(() => ({}))
-
-      if (!response.ok) {
-        throw new Error(
-          typeof data.detail === 'string'
-            ? data.detail
-            : 'The assistant is temporarily unavailable. Please try again.',
-        )
-      }
-
-      if (typeof data.reply !== 'string' || !data.reply.trim()) {
-        throw new Error('The assistant returned an empty response. Please try again.')
-      }
-
-      setMessages((current) => [
-        ...current,
-        { role: 'assistant', content: data.reply },
-      ])
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'Could not connect to the assistant. Please try again.',
-      )
-    } finally {
-      setIsLoading(false)
+  function toggleChat() {
+    if (isOpen) {
+      setInput('')
+      setMessages([initialMessage])
     }
+    setIsOpen(!isOpen)
+  }
+
+  function sendMessage(text = input) {
+    const content = text.trim()
+    if (!content) return
+    setMessages(current => [
+      ...current.slice(-10),
+      { role: 'user', content },
+      { role: 'assistant', content: replyTo(content) },
+    ])
+    setInput('')
   }
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    void sendMessage()
+    sendMessage()
   }
 
   return (
@@ -105,14 +76,14 @@ export default function Chatbot() {
               <div className="lab-chat-logo" aria-hidden="true">+</div>
               <div>
                 <strong>Al-Azhar Assistant</strong>
-                <span><i /> Virtual laboratory assistant</span>
+                <span><i /> Local demo assistant</span>
               </div>
             </div>
 
             <button
               className="lab-chat-close"
               type="button"
-              onClick={() => setIsOpen(false)}
+              onClick={toggleChat}
               aria-label="Close chat"
             >
               ×
@@ -137,31 +108,11 @@ export default function Chatbot() {
                   <button
                     type="button"
                     key={suggestion}
-                    disabled={isLoading}
                     onClick={() => void sendMessage(suggestion)}
                   >
                     {suggestion}
                   </button>
                 ))}
-              </div>
-            )}
-
-            {isLoading && (
-              <div className="lab-chat-message assistant lab-chat-typing">
-                Thinking…
-              </div>
-            )}
-
-            {error && (
-              <div className="lab-chat-error" role="alert">
-                {error}
-                <button
-                  type="button"
-                  onClick={() => setError('')}
-                  aria-label="Dismiss error"
-                >
-                  ×
-                </button>
               </div>
             )}
 
@@ -175,11 +126,10 @@ export default function Chatbot() {
               placeholder="Ask us a question..."
               aria-label="Your message"
               maxLength={4000}
-              disabled={isLoading}
             />
             <button
               type="submit"
-              disabled={isLoading || !input.trim()}
+              disabled={!input.trim()}
               aria-label="Send message"
             >
               ➤
@@ -187,8 +137,7 @@ export default function Chatbot() {
           </form>
 
           <p className="lab-chat-disclaimer">
-            AI-generated information may be inaccurate. This assistant does not
-            provide diagnoses or replace professional medical advice.
+            Scripted replies only. Closing the chat clears messages.
           </p>
         </section>
       )}
@@ -196,7 +145,7 @@ export default function Chatbot() {
       <button
         type="button"
         className={`lab-chat-launcher ${isOpen ? 'is-open' : ''}`}
-        onClick={() => setIsOpen((open) => !open)}
+        onClick={toggleChat}
         aria-label={isOpen ? 'Close assistant' : 'Open assistant'}
         aria-expanded={isOpen}
       >

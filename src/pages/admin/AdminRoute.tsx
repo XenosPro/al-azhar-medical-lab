@@ -1,56 +1,8 @@
-import { useEffect, useState } from 'react'
-import { Navigate } from 'react-router-dom'
-import { supabase } from '../../lib/supabase'
+import { Navigate, useLocation } from 'react-router-dom'
+import { demo } from '../../lib/demo'
 
-type AdminRouteProps = {
-  children: React.ReactNode
+// Navigation only. All visitors can explore both roles with synthetic data.
+export default function DemoRoute({ children }: { children: React.ReactNode }) {
+  const { pathname } = useLocation()
+  return demo.signedIn() ? children : <Navigate to="/login" state={{ pathname }} replace />
 }
-
-function AdminRoute({ children }: AdminRouteProps) {
-  const [loading, setLoading] = useState(true)
-  const [isAdmin, setIsAdmin] = useState(false)
-
-  useEffect(() => {
-    const checkAdmin = async () => {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession()
-
-      if (!session) {
-        setLoading(false)
-        return
-      }
-
-      const { data, error } = await supabase.rpc('is_admin')
-
-      if (error) {
-        console.error('Admin check failed:', error)
-        setLoading(false)
-        return
-      }
-
-      setIsAdmin(data === true)
-      setLoading(false)
-    }
-
-    checkAdmin()
-  }, [])
-
-  if (loading) {
-    return (
-      <main className="admin-page">
-        <div className="admin-loading">
-          Checking administrator access...
-        </div>
-      </main>
-    )
-  }
-
-  if (!isAdmin) {
-    return <Navigate to="/dashboard" replace />
-  }
-
-  return children
-}
-
-export default AdminRoute

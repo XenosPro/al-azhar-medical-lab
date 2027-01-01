@@ -1,36 +1,18 @@
 ﻿import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { supabase } from '../lib/supabase'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { demo, patient, samplePassword } from '../lib/demo'
 import './Login.css'
 
 function Login() {
   const navigate = useNavigate()
 
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
+  const location = useLocation()
   const [showPassword, setShowPassword] = useState(false)
-  const [error, setError] = useState('')
-  const [loading, setLoading] = useState(false)
-
-  async function handleLogin(event: FormEvent) {
+  function handleLogin(event: FormEvent) {
     event.preventDefault()
-
-    setError('')
-    setLoading(true)
-
-    const { error } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    })
-
-    if (error) {
-      setError(error.message)
-      setLoading(false)
-      return
-    }
-
-    navigate('/dashboard')
+    demo.enter()
+    navigate(location.state?.pathname ?? '/dashboard', { replace: true })
   }
 
   return (
@@ -63,7 +45,7 @@ function Login() {
 
             <p>
               Manage your appointments and stay connected with
-              Al-Azhar Medical Lab through your secure patient account.
+              Al-Azhar Medical Lab through a sample patient account.
             </p>
 
             <div className="login-feature-list">
@@ -110,7 +92,7 @@ function Login() {
               <h2>Welcome back.</h2>
 
               <p>
-                Sign in to manage your appointments and patient account.
+                Sample account only. Explore both dashboards without signing in.
               </p>
             </div>
 
@@ -124,10 +106,10 @@ function Login() {
                   <input
                     id="email"
                     type="email"
-                    value={email}
-                    onChange={(event) => setEmail(event.target.value)}
+                    readOnly
+                    value={patient.email}
                     placeholder="you@example.com"
-                    autoComplete="email"
+                    autoComplete="off"
                     required
                   />
                 </div>
@@ -152,38 +134,21 @@ function Login() {
                   <input
                     id="password"
                     type={showPassword ? 'text' : 'password'}
-                    value={password}
-                    onChange={(event) => setPassword(event.target.value)}
+                    readOnly
+                    value={samplePassword}
                     placeholder="Enter your password"
-                    autoComplete="current-password"
+                    autoComplete="off"
                     required
                   />
                 </div>
               </div>
 
-              {error && (
-                <div className="login-error">
-                  <span>!</span>
-                  <p>{error}</p>
-                </div>
-              )}
-
               <button
                 type="submit"
                 className="login-submit"
-                disabled={loading}
               >
-                {loading ? (
-                  <>
-                    <span className="login-spinner" />
-                    Signing in...
-                  </>
-                ) : (
-                  <>
-                    Sign in
-                    <span>→</span>
-                  </>
-                )}
+                Enter demo
+                <span>→</span>
               </button>
             </form>
 

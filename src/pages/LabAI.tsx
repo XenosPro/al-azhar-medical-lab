@@ -1,11 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useState } from "react";
 import type { FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { supabase } from "../lib/supabase";
+import { Link } from "react-router-dom";
 import "./LabAI.css";
-
-const API_URL =
-  import.meta.env.VITE_AI_SERVICE_URL || "http://127.0.0.1:8001";
 
 type FormState = Record<string, string>;
 
@@ -71,22 +67,11 @@ const demoForm: FormState = {
 };
 
 
-const numericFields = new Set([
-  "age",
-  "bp",
-  "sg",
-  "al",
-  "su",
-  "bgr",
-  "bu",
-  "sc",
-  "sod",
-  "pot",
-  "hemo",
-  "pcv",
-  "wbcc",
-  "rbcc",
-]);
+// Fictional teaching cases. The percentages are scripted examples, not clinical outputs.
+const secondForm: FormState = {
+  ...demoForm, age: "58", bp: "90", sg: "1.010", al: "3", bu: "65",
+  sc: "2.4", hemo: "10", pcv: "32", htn: "yes", dm: "yes",
+};
 
 const fieldLabels: Record<string, string> = {
   age: "Age",
@@ -148,14 +133,6 @@ const options: Record<string, string[]> = {
   ane: ["yes", "no"],
 };
 
-function toNumber(value: string) {
-  if (value.trim() === "") return null;
-
-  const number = Number(value);
-
-  return Number.isFinite(number) ? number : null;
-}
-
 function prettyLabel(value: string) {
   return value
     .replace(/_/g, " ")
@@ -174,109 +151,24 @@ function probabilityPercent(
 }
 
 export default function LabAI() {
-  const navigate = useNavigate();
-
-  const [form, setForm] = useState<FormState>(initialForm);
+  const [form, setForm] = useState<FormState>(demoForm);
   const [result, setResult] = useState<ScreeningResult | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [checkingAuth, setCheckingAuth] = useState(true);
-  const [error, setError] = useState("");
 
-  useEffect(() => {
-    let mounted = true;
-
-    const checkSession = async () => {
-      const { data } = await supabase.auth.getSession();
-
-      if (!mounted) return;
-
-      if (!data.session) {
-        navigate("/login");
-        return;
-      }
-
-      setCheckingAuth(false);
-    };
-
-    checkSession();
-
-    return () => {
-      mounted = false;
-    };
-  }, [navigate]);
-
-  const updateField = (name: string, value: string) => {
-    setForm((current) => ({
-      ...current,
-      [name]: value,
-    }));
-  };
-
-  const payload = useMemo(() => {
-    const output: Record<string, string | number | null> = {};
-
-    Object.entries(form).forEach(([key, value]) => {
-      output[key] = numericFields.has(key)
-        ? toNumber(value)
-        : value || null;
-    });
-
-    return output;
-  }, [form]);
-
-  const submit = async (event: FormEvent<HTMLFormElement>) => {
+  function submit(event: FormEvent) {
     event.preventDefault();
+    if (form === initialForm) return;
+    const second = form === secondForm;
+    setResult({
+      prediction: second ? "CKD" : "Not CKD",
+      probabilities: second ? { ckd: 0.84, notckd: 0.16 } : { ckd: 0.09, notckd: 0.91 },
+      message: "Illustrative values for a fictional case. No live prediction or diagnosis.",
+    });
+  }
 
-    setLoading(true);
-    setError("");
+  function loadCase(next: FormState) {
+    setForm(next);
     setResult(null);
-
-    try {
-      const response = await fetch(`${API_URL}/screen`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(payload),
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        if (Array.isArray(data?.detail)) {
-          const validationMessage = data.detail
-            .map((item: { msg?: string }) => item.msg)
-            .filter(Boolean)
-            .join(" ");
-
-          throw new Error(
-            validationMessage || "Invalid laboratory data.",
-          );
-        }
-
-        throw new Error(
-          data?.detail ||
-            "The AI service could not process the request.",
-        );
-      }
-
-      setResult(data);
-    } catch (requestError) {
-      setError(
-        requestError instanceof Error
-          ? requestError.message
-          : "Unable to connect to the AI service.",
-      );
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const resetForm = () => {
-    setForm(initialForm);
-    setResult(null);
-    setError("");
-  };
+  }
 
   const ckdProbability = result
     ? probabilityPercent(result.probabilities, [
@@ -307,10 +199,8 @@ export default function LabAI() {
         type="number"
         step="any"
         value={form[name]}
-        onChange={(event) =>
-          updateField(name, event.target.value)
-        }
-        placeholder="Optional"
+        readOnly
+        placeholder="Demo"
       />
 
       {referenceHints[name] && (
@@ -327,9 +217,7 @@ export default function LabAI() {
 
       <select
         value={form[name]}
-        onChange={(event) =>
-          updateField(name, event.target.value)
-        }
+        disabled
       >
         <option value="">Not provided</option>
 
@@ -341,17 +229,6 @@ export default function LabAI() {
       </select>
     </label>
   );
-
-  if (checkingAuth) {
-    return (
-      <main className="lab-ai-page lab-ai-loading">
-        <div className="lab-ai-loading-card">
-          <span className="lab-ai-spinner" />
-          <p>Checking secure session...</p>
-        </div>
-      </main>
-    );
-  }
 
   return (
     <main className="lab-ai-page">
@@ -373,7 +250,7 @@ export default function LabAI() {
       <div className="lab-ai-v3-copy">
         <div className="lab-ai-v3-eyebrow">
           <span className="lab-ai-v3-eyebrow-mark" />
-          CLINICAL INTELLIGENCE PLATFORM
+          PORTFOLIO DEMO · SIMULATED RESULTS
         </div>
 
         <h1 className="lab-ai-v3-title">
@@ -383,9 +260,8 @@ export default function LabAI() {
         </h1>
 
         <p className="lab-ai-v3-description">
-          Transform laboratory and clinical parameters into
-          machine-learning insights to support chronic kidney
-          disease screening.
+          Explore two fictional cases and sample results. This demo does not
+          send data to a screening service or run a live prediction.
         </p>
 
         <div className="lab-ai-v3-divider" />
@@ -409,7 +285,7 @@ export default function LabAI() {
 
         <p className="lab-ai-v3-note">
           <span aria-hidden="true">ⓘ</span>
-          For screening support only. Not a medical diagnosis.
+          Predefined cases only. No personal data required.
         </p>
       </div>
 
@@ -599,7 +475,7 @@ export default function LabAI() {
           <section className="ai-redesign-live">
             <div className="ai-redesign-live-heading">
               <div>
-                <span className="ai-section-label">MODEL OUTPUT</span>
+                <span className="ai-section-label">SAMPLE OUTPUT</span>
                 <h3>Screening result overview</h3>
               </div>
 
@@ -625,8 +501,8 @@ export default function LabAI() {
 
                 <p>
                   {result
-                    ? "These probabilities represent the trained model's output, not a confirmed diagnosis."
-                    : "Submit laboratory data using the form below to display the model's actual output."}
+                    ? "These are simulated percentages for a fictional case."
+                    : "Choose a sample case below to see an illustrative result."}
                 </p>
               </div>
 
@@ -697,11 +573,10 @@ export default function LabAI() {
               LABORATORY SCREENING
             </span>
 
-            <h2>Enter laboratory parameters</h2>
+            <h2>Explore sample parameters</h2>
 
             <p>
-              Provide the available values. Fields may be left empty when
-              the information is not available.
+              Review the read-only values below. Switch examples to compare two fictional cases.
             </p>
           </div>
 
@@ -800,18 +675,11 @@ export default function LabAI() {
               </div>
             </section>
 
-            {error && (
-              <div className="lab-ai-error" role="alert">
-                {error}
-              </div>
-            )}
-
             <div className="lab-ai-form-actions">
               <button
                 type="button"
                 className="lab-reset-button"
-                onClick={resetForm}
-                disabled={loading}
+                onClick={() => loadCase(initialForm)}
               >
                 Reset
               </button>
@@ -820,30 +688,18 @@ export default function LabAI() {
               <button
                 type="button"
                 className="lab-reset-button"
-                onClick={() => {
-                  setForm({ ...demoForm });
-                  setResult(null);
-                  setError("");
-                }}
-                disabled={loading}
+                onClick={() => loadCase(form === demoForm ? secondForm : demoForm)}
               >
-                ✦ Load Demo Example
+                ✦ Load Demo Example {form === demoForm ? "2" : "1"}
               </button>
 
 
               <button
                 type="submit"
                 className="lab-submit-button"
-                disabled={loading}
+                disabled={form === initialForm}
               >
-                {loading ? (
-                  <>
-                    <span className="lab-button-spinner" />
-                    Analyzing...
-                  </>
-                ) : (
-                  "Analyze laboratory data"
-                )}
+                Show sample result
               </button>
             </div>
           </form>
@@ -858,7 +714,7 @@ export default function LabAI() {
               <div className="lab-result-header">
                 <div>
                   <span className="lab-ai-eyebrow">
-                    MODEL-INDICATED SCREENING
+                    SIMULATED SCREENING
                   </span>
 
                   <h2>
@@ -914,9 +770,7 @@ export default function LabAI() {
               </p>
 
               <p className="lab-result-disclaimer">
-                This AI system provides machine-learning screening support
-                only. It is not a medical diagnosis and should not replace
-                professional medical evaluation.
+                These sample results are for demonstration only. Do not use them for medical decisions.
               </p>
             </div>
           </div>
@@ -931,7 +785,7 @@ export default function LabAI() {
               TECHNICAL OVERVIEW
             </span>
 
-            <h2>How the laboratory AI is built</h2>
+            <h2>How the original model works</h2>
           </div>
 
           <div className="lab-ai-technical-grid">

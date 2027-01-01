@@ -1,6 +1,5 @@
 ﻿
-import { useEffect, useState } from 'react'
-import { supabase } from './lib/supabase'
+import { demo } from './lib/demo'
 import BookAppointment from './pages/BookAppointment'
 import { BrowserRouter, Link, Route, Routes } from 'react-router-dom'
 import Login from './pages/Login'
@@ -10,7 +9,7 @@ import LabAI from './pages/LabAI'
 import LabVision from './pages/LabVision'
 import './App.css'
 import AdminDashboard from './pages/admin/AdminDashboard'
-import AdminRoute from './pages/admin/AdminRoute'
+import DemoRoute from './pages/admin/AdminRoute'
 import HeroSlideshow from './components/HeroSlideshow'
 import Chatbot from './components/Chatbot'
 
@@ -54,36 +53,13 @@ const services = [
 ]
 
 function Home() {
-  const [isSignedIn, setIsSignedIn] = useState(false)
-
-  useEffect(() => {
-    let active = true
-
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (active) {
-        setIsSignedIn(!!session)
-      }
-    })
-
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (active) {
-        setIsSignedIn(!!session)
-      }
-    })
-
-    return () => {
-      active = false
-      subscription.unsubscribe()
-    }
-  }, [])
+  const isSignedIn = demo.signedIn()
 
   return (
     <main>
       <nav className="nav">
         <div className="container nav-inner">
-          <a href="/" className="brand">
+          <Link to="/" className="brand">
             <div className="brand-mark">
               <span>+</span>
             </div>
@@ -91,14 +67,14 @@ function Home() {
               <strong>AL-AZHAR</strong>
               <span>MEDICAL LAB</span>
             </div>
-          </a>
+          </Link>
 
           <nav className="nav-links">
             <a href="#services">Services</a>
             <a href="#about">About</a>
             <a href="#process">Process</a>
-            <a href="/lab-ai">Lab AI</a>
-            <a href="/lab-vision">LabVision</a>
+            <Link to="/lab-ai">Lab AI</Link>
+            <Link to="/lab-vision">LabVision</Link>
             <a href="#contact">Contact</a>
           </nav>
 
@@ -110,12 +86,12 @@ function Home() {
               {isSignedIn ? 'My Dashboard' : 'Patient Sign In'}
             </Link>
 
-            <a
-              href="/book-appointment"
+            <Link
+              to="/book-appointment"
               className="nav-button nav-button-primary"
             >
               Book Appointment
-            </a>
+            </Link>
           </div>
         </div>
       </nav>
@@ -125,7 +101,7 @@ function Home() {
           <div className="hero-content">
             <div className="eyebrow">
               <span className="eyebrow-line" />
-              AL-AZHAR MEDICAL LAB
+              AL-AZHAR · PORTFOLIO DEMO
             </div>
 
             <h1>
@@ -271,9 +247,9 @@ function Home() {
               security, and cloud deployment.
             </p>
 
-            <a href="/book-appointment" className="text-link">
+            <Link to="/book-appointment" className="text-link">
               Book an appointment <span>→</span>
-            </a>
+            </Link>
           </div>
         </div>
       </section>
@@ -351,33 +327,25 @@ function Home() {
             </h2>
 
             <p>
-              Contact Al-Azhar Medical Lab directly or request an appointment
-              online.
+              Explore a simulated visit. No bookings or messages reach the laboratory.
             </p>
           </div>
 
           <div className="cta-actions">
-            <a href="tel:+213671333371" className="primary-button light">
-              Call 0671 33 33 71
+            <Link to="/book-appointment" className="primary-button light">
+              Try a demo booking
               <span>→</span>
-            </a>
+            </Link>
 
             <div className="contact-details">
-              <a
-                href="https://wa.me/213671333371"
-                className="contact-detail"
-              >
+              <div className="contact-detail">
                 <small>WHATSAPP</small>
-                <strong>+213 671 33 33 71</strong>
-              </a>
-
-              <a
-                href="mailto:labmabizari@gmail.com"
-                className="contact-detail"
-              >
+                <strong>Demo only</strong>
+              </div>
+              <div className="contact-detail">
                 <small>EMAIL</small>
-                <strong>labmabizari@gmail.com</strong>
-              </a>
+                <strong>lab@example.invalid</strong>
+              </div>
 
               <div className="contact-detail">
                 <small>ADDRESS</small>
@@ -418,18 +386,18 @@ function App() {
         <Route path="/" element={<Home />} />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
-        <Route path="/dashboard" element={<Dashboard />} />
+        <Route path="/dashboard" element={<DemoRoute><Dashboard /></DemoRoute>} />
         <Route
           path="/admin-dashboard"
           element={
-            <AdminRoute>
+            <DemoRoute>
               <AdminDashboard />
-            </AdminRoute>
+            </DemoRoute>
           }
         />
         <Route path="/book-appointment" element={<BookAppointment />} />
-        <Route path="/lab-ai/*" element={<LabAI />} />
-        <Route path="/lab-vision" element={<LabVision />} />
+        <Route path="/lab-ai/*" element={<DemoRoute><LabAI /></DemoRoute>} />
+        <Route path="/lab-vision" element={<DemoRoute><LabVision /></DemoRoute>} />
       </Routes>
 
       <Chatbot />

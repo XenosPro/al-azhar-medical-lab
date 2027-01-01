@@ -1,121 +1,19 @@
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { supabase } from '../../lib/supabase'
+import { demo, patientNames, type Appointment } from '../../lib/demo'
 import './AdminDashboard.css'
 
-type Appointment = {
-  id: string
-  user_id: string | null
-  guest_name: string | null
-  guest_phone: string | null
-  service: string
-  appointment_date: string
-  appointment_time: string
-  status: string
-  notes: string | null
-  created_at: string
-}
-
-type PatientName = {
-  user_id: string
-  full_name: string
-}
-
 function AdminDashboard() {
-  const [appointments, setAppointments] = useState<Appointment[]>([])
-  const [patientNames, setPatientNames] = useState<Record<string, string>>({})
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
+  const [appointments, setAppointments] = useState(demo.all)
 
-  const loadAppointments = async () => {
-    setLoading(true)
-    setError('')
-
-    const { data, error } = await supabase
-      .from('appointments')
-      .select('*')
-      .order('created_at', { ascending: false })
-
-    if (error) {
-      console.error('Appointments error:', error)
-      setError(error.message)
-      setLoading(false)
-      return
-    }
-
-    const loadedAppointments = data || []
-
-    setAppointments(loadedAppointments)
-
-    const userIds = Array.from(
-      new Set(
-        loadedAppointments
-          .map((appointment) => appointment.user_id)
-          .filter((id): id is string => Boolean(id)),
-      ),
-    )
-
-    console.log('Patient IDs:', userIds)
-
-    if (userIds.length > 0) {
-      const { data: patients, error: patientError } =
-        await supabase.rpc('get_patient_names', {
-          user_ids: userIds,
-        })
-
-      console.log('Patient names:', patients)
-      console.log('Patient name error:', patientError)
-
-      if (patientError) {
-        console.error('Patient names RPC error:', patientError)
-        setError(patientError.message)
-      } else {
-        const names: Record<string, string> = {}
-
-        const patientList = (patients || []) as PatientName[]
-
-        patientList.forEach((patient) => {
-          names[patient.user_id] = patient.full_name
-        })
-
-        console.log('Patient names map:', names)
-
-        setPatientNames(names)
-      }
-    } else {
-      console.log('No registered patient IDs found.')
-      setPatientNames({})
-    }
-
-    setLoading(false)
+  function loadAppointments() {
+    setAppointments(demo.all())
   }
 
-  useEffect(() => {
+  function updateStatus(id: string, status: Appointment['status']) {
+    demo.update(id, status)
     loadAppointments()
-  }, [])
-
-  const updateStatus = async (
-    appointmentId: string,
-    status: string,
-  ) => {
-    const { error } = await supabase
-      .from('appointments')
-      .update({ status })
-      .eq('id', appointmentId)
-
-    if (error) {
-      alert(error.message)
-      return
-    }
-
-    setAppointments((current) =>
-      current.map((appointment) =>
-        appointment.id === appointmentId
-          ? { ...appointment, status }
-          : appointment,
-      ),
-    )
   }
 
   const pendingCount = appointments.filter(
@@ -130,16 +28,6 @@ function AdminDashboard() {
     (appointment) => appointment.status === 'cancelled',
   ).length
 
-  if (loading) {
-    return (
-      <main className="admin-page">
-        <div className="admin-loading">
-          Loading appointments...
-        </div>
-      </main>
-    )
-  }
-
   return (
     <main className="admin-page">
       <header className="admin-header">
@@ -150,7 +38,7 @@ function AdminDashboard() {
 
           <h1>Admin Dashboard</h1>
 
-          <p>Manage patient appointment requests.</p>
+          <p>Manage fictional appointments. Refresh the page to reset.</p>
         </div>
 
         <div
@@ -178,13 +66,6 @@ function AdminDashboard() {
           </button>
         </div>
       </header>
-
-      {error && (
-        <div className="admin-error">
-          <strong>Could not load appointments</strong>
-          <span>{error}</span>
-        </div>
-      )}
 
       <section className="admin-stats">
         <div className="admin-stat">
@@ -248,22 +129,9 @@ function AdminDashboard() {
               <tbody>
                 {appointments.map((appointment) => {
                   const isGuest = !appointment.user_id
-
-                  let patientName = 'Unknown patient'
-
-                  if (isGuest) {
-                    patientName =
-                      appointment.guest_name ||
-                      'Unknown patient'
-                  } else if (
-                    appointment.user_id &&
-                    patientNames[appointment.user_id]
-                  ) {
-                    patientName =
-                      patientNames[appointment.user_id]
-                  } else {
-                    patientName = 'Registered patient'
-                  }
+                  const patientName = appointment.user_id
+                    ? patientNames[appointment.user_id] ?? 'Registered patient'
+                    : appointment.guest_name ?? 'Demo Guest'
 
                   return (
                     <tr key={appointment.id}>
@@ -308,7 +176,7 @@ function AdminDashboard() {
                           onChange={(event) =>
                             updateStatus(
                               appointment.id,
-                              event.target.value,
+                              event.target.value as Appointment['status'],
                             )
                           }
                         >
@@ -320,6 +188,7 @@ function AdminDashboard() {
                             Confirmed
                           </option>
 
+                          <option value="completed">Completed</option>
                           <option value="cancelled">
                             Cancelled
                           </option>
