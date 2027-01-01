@@ -327,3 +327,23 @@
     transition: none;
   }
 }
+
+.lab-chat-disclaimer button {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--chat-blue);
+  font: inherit;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.lab-chat-disclaimer progress {
+  width: 100%;
+  height: 5px;
+  display: block;
+  margin-bottom: 4px;
+  accent-color: var(--chat-blue);
+}

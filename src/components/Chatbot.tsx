@@ -1,20 +1,10 @@
 ﻿import { useEffect, useRef, useState } from 'react'
+import { useLocalChat } from '../chat/useLocalChat'
 import './Chatbot.css'
 
 type Message = {
   role: 'user' | 'assistant'
   content: string
-}
-
-function replyTo(question: string) {
-  if (/book|appointment|visit/i.test(question))
-    return 'Choose Book Appointment, select a service and time, then try a demo booking. No request goes to the lab.'
-  if (/location|located|address|where/i.test(question))
-    return 'The laboratory is on Rue Frères Saadoun in Cherchell, Algeria.'
-  if (/service|test|offer/i.test(question))
-    return 'The demo includes blood tests, urine tests and routine laboratory tests.'
-  if (/hours|open/i.test(question)) return 'Check with the laboratory directly for current opening hours.'
-  return 'I can explain the demo, services, location and booking steps. Please keep personal and medical details private.'
 }
 
 const initialMessage: Message = {
@@ -35,12 +25,17 @@ export default function Chatbot() {
   const [input, setInput] = useState('')
   const bottomRef = useRef<HTMLDivElement>(null)
 
+  const ai = useLocalChat(content => {
+    setMessages(current => [...current, { role: 'assistant', content }])
+  })
+
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }, [messages, isOpen])
+  }, [messages, isOpen, ai.mode, ai.busy])
 
   function toggleChat() {
     if (isOpen) {
+      ai.stop('close')
       setInput('')
       setMessages([initialMessage])
     }
@@ -49,12 +44,12 @@ export default function Chatbot() {
 
   function sendMessage(text = input) {
     const content = text.trim()
-    if (!content) return
+    if (!content || ai.busy) return
     setMessages(current => [
       ...current.slice(-10),
       { role: 'user', content },
-      { role: 'assistant', content: replyTo(content) },
     ])
+    ai.ask(content)
     setInput('')
   }
 
@@ -116,6 +111,7 @@ export default function Chatbot() {
               </div>
             )}
 
+            {ai.busy && <div className="lab-chat-message assistant lab-chat-typing">Thinking on this device…</div>}
             <div ref={bottomRef} />
           </div>
 
@@ -125,20 +121,41 @@ export default function Chatbot() {
               onChange={(event) => setInput(event.target.value)}
               placeholder="Ask us a question..."
               aria-label="Your message"
+              autoComplete="off"
+              spellCheck={false}
               maxLength={4000}
             />
             <button
               type="submit"
-              disabled={!input.trim()}
+              disabled={!input.trim() || ai.busy}
               aria-label="Send message"
             >
               ➤
             </button>
           </form>
 
-          <p className="lab-chat-disclaimer">
-            Scripted replies only. Closing the chat clears messages.
-          </p>
+          <div className="lab-chat-disclaimer" aria-live="polite">
+            {ai.mode === 'standard' && <>
+              Scripted replies · Clears on close · <button onClick={ai.confirm}>Try local AI</button>
+            </>}
+            {ai.mode === 'confirm' && <>
+              SmolLM2 from Hugging Face (~170 MB). You may need to download it again if your browser cannot cache it.
+              Messages stay on this device and clear on close.
+              <br />
+              <button onClick={ai.start}>Load local AI</button> · <button onClick={() => ai.stop()}>Cancel</button>
+            </>}
+            {ai.mode === 'loading' && <>
+              <progress aria-label="Model download" max="100" value={ai.progress || undefined} />
+              {ai.progress === 100 ? 'Starting AI' : ai.progress ? `Model ${ai.progress}%` : 'Loading AI'} · Scripted replies ·{' '}
+              <button onClick={() => ai.stop()}>Cancel</button>
+            </>}
+            {ai.mode === 'ready' && <>
+              Local AI · Clears on close · <button onClick={() => ai.stop()}>Use scripted replies</button>
+            </>}
+            {ai.mode === 'failed' && <>
+              AI unavailable · Scripted replies active · <button onClick={ai.confirm}>Retry</button>
+            </>}
+          </div>
         </section>
       )}
 
