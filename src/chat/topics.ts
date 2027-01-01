@@ -55,9 +55,9 @@ export const topics = {
       'Je suis le guide de la démo Al-Azhar. Je parle français, arabe et anglais. Les informations sur le laboratoire viennent du site. Avec l’IA locale, je peux aussi expliquer des notions d’informatique.',
       'أنا مساعد النسخة التجريبية لمخبر الأزهر. أتحدث العربية والفرنسية والإنجليزية. أستعمل معلومات الموقع عن المخبر، ومع تفعيل النموذج المحلي يمكنني أيضاً شرح مفاهيم الحاسوب والذكاء الاصطناعي.'),
     more: say(
-      'The optional Qwen model runs in a browser worker. It uses the last two technical exchanges for context. Closing this window clears the conversation.',
-      'Le modèle Qwen facultatif tourne dans le navigateur et utilise les deux derniers échanges techniques pour garder le contexte. Fermer la conversation efface les messages.',
-      'يعمل نموذج Qwen الاختياري في متصفحك ويستفيد من آخر تبادلين تقنيين لفهم السياق. إغلاق المحادثة يمسح الرسائل.'),
+      'The optional LFM2.5 model runs in a browser worker. It uses the last two technical exchanges for context. Closing this window clears the conversation.',
+      'Le modèle LFM2.5 facultatif tourne dans le navigateur et utilise les deux derniers échanges techniques pour garder le contexte. Fermer la conversation efface les messages.',
+      'يعمل نموذج LFM2.5 الاختياري في متصفحك ويستفيد من آخر تبادلين تقنيين لفهم السياق. إغلاق المحادثة يمسح الرسائل.'),
   },
   privacy: {
     match: /privacy|private|offline|upload|sent to|stored|save my|confidential|mes donnees|donnees personnelles|hors ligne|envoi|stocke|خصوصي|بياناتي|بيانات شخصيه|ترسل|تخزن|انترنت|ترفع/,

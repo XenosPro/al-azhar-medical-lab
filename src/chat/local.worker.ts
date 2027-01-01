@@ -1,6 +1,5 @@
-import { env, pipeline } from '@huggingface/transformers'
-import wasm from 'onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm?url'
-import mjs from 'onnxruntime-web/ort-wasm-simd-threaded.asyncify.mjs?url'
+import { Wllama } from '@wllama/wllama'
+import wasm from '@wllama/wllama/esm/wasm/wllama.wasm?url'
 import type { ChatLine } from './guide'
 
 export type ChatEvent =
@@ -13,20 +12,26 @@ function send(event: ChatEvent) {
   self.postMessage(event)
 }
 
+// One pinned file includes the tokenizer and weights. Its URL is the browser cache key.
+const modelUrl = 'https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF/resolve/657e078c94084481950a2d555a941481f715536b/LFM2.5-350M-Q4_0.gguf'
+const modelBytes = 219_309_792
+
 async function load() {
-  env.allowLocalModels = false
-  if (!env.backends.onnx.wasm) throw new Error('WebAssembly unavailable')
-  env.backends.onnx.wasm.numThreads = 1
-  env.backends.onnx.wasm.wasmPaths = { wasm, mjs }
+  const silent = () => undefined
+  const model = new Wllama({ default: wasm }, {
+    suppressNativeLog: true,
+    logger: { debug: silent, log: silent, warn: silent, error: silent },
+  })
 
   let last = -1
-  const generate = await pipeline('text-generation', 'onnx-community/Qwen2.5-0.5B-Instruct-ONNX', {
-    revision: 'aaabb83c90b732de9a0b4408002d099d92969cd1',
-    device: 'wasm',
-    dtype: 'q8',
-    progress_callback(event) {
-      if (event.status !== 'progress' || !event.file.endsWith('.onnx')) return
-      const percent = Math.min(100, Math.floor(100 * event.loaded / (event.total || 512096557)))
+  await model.loadModelFromUrl(modelUrl, {
+    // Use one stream so mobile clients avoid overlapping range transfers.
+    connections: 1,
+    n_threads: 1,
+    n_gpu_layers: 0,
+    n_ctx: 2048,
+    progressCallback({ loaded }) {
+      const percent = Math.min(100, Math.floor(100 * loaded / modelBytes))
       if (percent > last) {
         last = percent
         send({ type: 'progress', percent })
@@ -34,13 +39,15 @@ async function load() {
     },
   })
 
-  // No further model downloads after startup. Conversation state belongs to
-  // the open chat only. The worker receives at most two recent exchanges.
-  env.allowRemoteModels = false
+  // Only the model is cached. Closing the chat terminates this worker.
   self.onmessage = async ({ data }: MessageEvent<ChatLine[]>) => {
     try {
-      const [result] = await generate(data, { do_sample: false, max_new_tokens: 72, repetition_penalty: 1.12 })
-      const content = result.generated_text.at(-1)?.content
+      const result = await model.createChatCompletion({
+        messages: data,
+        temperature: 0,
+        max_tokens: 72,
+      })
+      const content = result.choices[0]?.message.content
       send({ type: 'answer', text: typeof content === 'string' ? content : '' })
     } catch {
       send({ type: 'failed' })
