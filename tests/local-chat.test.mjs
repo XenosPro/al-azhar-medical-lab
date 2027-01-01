@@ -141,3 +141,16 @@ test('do not show unfinished lists or pass unrelated topics to the model', () =>
   assert.equal(next.prompt.length, 2)
   assert.equal(ask('What is your address?').memory.topic, 'location')
 })
+
+test('filtered follow-ups retain their subject and new French topics start cleanly', () => {
+  const ask = chat()
+  ask('What is an algorithm?', 'An algorithm is a series of steps.')
+  const rejected = ask('Give me an example', '1. Incomplete')
+  assert.match(rejected.text, /largest number/)
+  assert.equal(rejected.memory.history.length, 4)
+  assert.ok(!JSON.stringify(rejected.memory).includes('Incomplete'))
+  const french = ask('Explique une base de données', 'The wrong language.')
+  assert.equal(french.prompt.length, 2)
+  assert.match(french.text, /bibliothèque/)
+  assert.match(ask('Et en arabe ?', '').text, /قاعدة البيانات/)
+})

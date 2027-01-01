@@ -61,9 +61,28 @@ const prompt = say(
   'Tu enseignes l’informatique. Réponds uniquement en français en deux phrases courtes sans liste. Aucun conseil médical ni détail inventé sur le laboratoire.',
   'أنت معلم حاسوب. أجب بالعربية فقط في جملتين قصيرتين دون قوائم. لا تقدم نصائح طبية ولا تخترع معلومات عن المخبر.')
 const technicalFallback = say(
-  'I can explain the models in this demo. Would you like to explore LabVision or Lab AI?',
-  'Je peux expliquer les modèles de la démo. Vous préférez LabVision ou Lab AI ?',
-  'يمكنني شرح نماذج هذا المشروع. هل تفضّل التعرف على LabVision أم Lab AI؟')
+  'I don’t have a reliable answer yet. Could you ask about one specific part or try local AI?',
+  'Je n’ai pas de réponse fiable pour le moment. Pouvez-vous préciser un point ou essayer l’IA locale ?',
+  'لا أملك إجابة موثوقة الآن. هل يمكنك تحديد نقطة واحدة أو تجربة النموذج المحلي؟')
+
+// These short examples are also available before the model loads. Use the
+// last user topic, never an unverified model output, to choose a fallback.
+function exampleFor(lines: ChatLine[]) {
+  const subject = normalize(lines.filter(line => line.role === 'user').map(line => line.content).join(' '))
+  if (/algorithm|algorithme|خوارزم/.test(subject)) return say(
+    'An algorithm is an ordered set of steps. To find the largest number in a list, keep the first number, compare each next number with it and replace it whenever you find a larger one.',
+    'Un algorithme est une suite d’étapes. Pour trouver le maximum d’une liste, gardez le premier nombre, puis remplacez-le chaque fois que vous trouvez un nombre plus grand.',
+    'الخوارزمية خطوات مرتبة لحل مشكلة. لإيجاد أكبر عدد في قائمة، ابدأ بالعدد الأول ثم استبدله بكل عدد أكبر منه تصادفه حتى تنتهي القائمة.')
+  if (/database|base de donnees|قاعد[ه]? بيانات|قواعد البيانات/.test(subject)) return say(
+    'A database organizes information so you can look it up or change it. A library might keep a table of books and search it by author.',
+    'Une base de données organise des informations pour les retrouver ou les modifier. Par exemple, une bibliothèque peut rechercher tous les livres d’un auteur dans son catalogue.',
+    'تنظّم قاعدة البيانات المعلومات لتسهيل البحث فيها وتعديلها. مثلاً يمكن لمكتبة أن تبحث في فهرسها عن جميع كتب مؤلف معيّن.')
+  if (/computer|ordinateur|حاسوب/.test(subject)) return say(
+    'A computer follows instructions to process data. Your phone is one example. It can run this chat locally using its processor and memory.',
+    'Un ordinateur exécute des instructions pour traiter des données. Votre téléphone en est un exemple. Son processeur et sa mémoire peuvent faire fonctionner ce chat.',
+    'الحاسوب جهاز ينفّذ تعليمات لمعالجة البيانات. هاتفك مثال على ذلك، فهو يستخدم المعالج والذاكرة لتشغيل هذه المحادثة محلياً.')
+  return technicalFallback
+}
 
 const keys = Object.keys(topics) as Topic[]
 
@@ -109,10 +128,12 @@ export function plan(question: string, memory: Memory): Turn {
   }
   if (tech || (previous === 'technical' && (follow || translation) && !sensitiveDomain.test(q))) {
     const user: ChatLine = { role: 'user', content: question }
-    const history = previous === 'technical' && (follow || translation || refersBack) ? memory.history : []
+    const continuing = previous === 'technical' && (refersBack || (!tech && (follow || translation)))
+    const history = continuing ? memory.history : []
+    const lines = [...history, user]
     return {
-      next: { language, topic: 'technical', history: [...history, user] },
-      fallback: technicalFallback[language],
+      next: { language, topic: 'technical', history: lines },
+      fallback: exampleFor(lines)[language],
       prompt: [{ role: 'system', content: prompt[language] }, ...history, user],
     }
   }
@@ -131,7 +152,11 @@ export function finish(turn: Turn, generated?: string): { memory: Memory, text: 
     && arabic.test(text) === (language === 'ar') && !/[\u3400-\u9fff]/u.test(text)
     && !personal.test(generated ?? '') && !clinical.test(normalize(text)) && !sensitiveDomain.test(normalize(text))
     && !/https?:|www\.|(.{16,})\1/i.test(generated ?? '')
-  if (!valid) return { memory: fresh(next.language), text: fallback }
-  const assistant: ChatLine = { role: 'assistant', content: text }
-  return { memory: { ...next, history: [...next.history, assistant].slice(-4) }, text }
+  const answer = valid ? text : fallback
+  if (!valid && answer === technicalFallback[next.language]) {
+    // Keep earlier accepted pairs available for a retry, dropping this turn.
+    return { memory: { ...next, history: next.history.slice(0, -1) }, text: fallback }
+  }
+  const assistant: ChatLine = { role: 'assistant', content: answer }
+  return { memory: { ...next, history: [...next.history, assistant].slice(-4) }, text: answer }
 }
