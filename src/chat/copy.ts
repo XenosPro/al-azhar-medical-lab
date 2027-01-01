@@ -1,0 +1,32 @@
+export const copy = {
+  en: {
+    welcome: 'Welcome! Ask about this demo in English, French or Arabic. Please keep personal details private.',
+    suggestions: ['What services do you offer?', 'Where are you located?', 'How can I book an appointment?'],
+    assistant: 'Local demo assistant', help: 'HOW CAN WE HELP?', placeholder: 'Ask us a question...',
+    thinking: 'Thinking on this device…', standard: 'Scripted replies', clear: 'Clears on close',
+    try: 'Try local AI', load: 'Load local AI', cancel: 'Cancel', loading: 'Loading AI', starting: 'Starting AI',
+    notice: 'Qwen2.5 from Hugging Face (~550 MB). Use Wi-Fi. Your browser may need to download it again. Messages stay on this device and clear on close.',
+    active: 'Local AI', stop: 'Use scripted replies', error: 'AI unavailable', retry: 'Retry',
+    close: 'Close chat', send: 'Send message', message: 'Your message', download: 'Model download',
+  },
+  fr: {
+    welcome: 'Bonjour ! Posez vos questions en français, en arabe ou en anglais. Évitez toute information personnelle.',
+    suggestions: ['Quels services proposez-vous ?', 'Où êtes-vous situés ?', 'Comment prendre rendez-vous ?'],
+    assistant: 'Assistant local de démonstration', help: 'COMMENT VOUS AIDER ?', placeholder: 'Posez une question…',
+    thinking: 'Réflexion sur cet appareil…', standard: 'Réponses guidées', clear: 'Effacé à la fermeture',
+    try: 'Essayer l’IA locale', load: 'Charger l’IA locale', cancel: 'Annuler', loading: 'Chargement', starting: 'Démarrage',
+    notice: 'Qwen2.5 via Hugging Face (~550 Mo). Préférez le Wi-Fi. Un nouveau téléchargement peut être nécessaire. Les messages restent sur cet appareil et sont effacés à la fermeture.',
+    active: 'IA locale', stop: 'Réponses guidées', error: 'IA indisponible', retry: 'Réessayer',
+    close: 'Fermer le chat', send: 'Envoyer le message', message: 'Votre message', download: 'Téléchargement du modèle',
+  },
+  ar: {
+    welcome: 'مرحباً! يمكنك السؤال بالعربية أو الفرنسية أو الإنجليزية. لا تشارك معلومات شخصية.',
+    suggestions: ['ما الخدمات التي تقدمونها؟', 'أين يقع المخبر؟', 'كيف أحجز موعداً؟'],
+    assistant: 'مساعد تجريبي على جهازك', help: 'كيف نساعدك؟', placeholder: 'اطرح سؤالك هنا…',
+    thinking: 'أفكّر على جهازك…', standard: 'ردود جاهزة', clear: 'تُمسح عند الإغلاق',
+    try: 'جرّب الذكاء المحلي', load: 'تحميل النموذج', cancel: 'إلغاء', loading: 'جارٍ التحميل', starting: 'جارٍ التشغيل',
+    notice: 'نموذج Qwen2.5 من Hugging Face بحجم 550 ميغابايت تقريباً. يُفضّل استخدام الواي فاي. قد يلزم تنزيله مجدداً. تبقى الرسائل على جهازك وتُمسح عند الإغلاق.',
+    active: 'ذكاء محلي', stop: 'العودة للردود الجاهزة', error: 'تعذّر التشغيل', retry: 'إعادة المحاولة',
+    close: 'إغلاق المحادثة', send: 'إرسال الرسالة', message: 'رسالتك', download: 'تنزيل النموذج',
+  },
+}

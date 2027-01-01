@@ -1,7 +1,7 @@
 import { env, pipeline } from '@huggingface/transformers'
 import wasm from 'onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm?url'
 import mjs from 'onnxruntime-web/ort-wasm-simd-threaded.asyncify.mjs?url'
-import { checkedReply, guide } from './guide'
+import type { ChatLine } from './guide'
 
 export type ChatEvent =
   | { type: 'progress', percent: number }
@@ -20,13 +20,13 @@ async function load() {
   env.backends.onnx.wasm.wasmPaths = { wasm, mjs }
 
   let last = -1
-  const generate = await pipeline('text-generation', 'onnx-community/SmolLM2-135M-Instruct-ONNX', {
-    revision: 'b8a5c0f183b78c55955a5364f610c36668b5e681',
+  const generate = await pipeline('text-generation', 'onnx-community/Qwen2.5-0.5B-Instruct-ONNX', {
+    revision: 'aaabb83c90b732de9a0b4408002d099d92969cd1',
     device: 'wasm',
     dtype: 'q8',
     progress_callback(event) {
       if (event.status !== 'progress' || !event.file.endsWith('.onnx')) return
-      const percent = Math.min(100, Math.floor(100 * event.loaded / (event.total || 135658354)))
+      const percent = Math.min(100, Math.floor(100 * event.loaded / (event.total || 512096557)))
       if (percent > last) {
         last = percent
         send({ type: 'progress', percent })
@@ -34,16 +34,14 @@ async function load() {
     },
   })
 
-  self.onmessage = async ({ data: question }: MessageEvent<string>) => {
+  // No further model downloads after startup. Conversation state belongs to
+  // the open chat only. The worker receives at most two recent exchanges.
+  env.allowRemoteModels = false
+  self.onmessage = async ({ data }: MessageEvent<ChatLine[]>) => {
     try {
-      const topic = guide(question)
-      if (typeof topic === 'string') return send({ type: 'answer', text: topic })
-      const [result] = await generate([
-        { role: 'system', content: 'Answer in one short sentence using only the given facts. Keep the names exactly as written.' },
-        { role: 'user', content: `Information: ${topic.fact}\nQuestion: ${question}\nAnswer:` },
-      ], { do_sample: false, max_new_tokens: 48 })
+      const [result] = await generate(data, { do_sample: false, max_new_tokens: 72, repetition_penalty: 1.12 })
       const content = result.generated_text.at(-1)?.content
-      send({ type: 'answer', text: checkedReply(topic, typeof content === 'string' ? content : '') })
+      send({ type: 'answer', text: typeof content === 'string' ? content : '' })
     } catch {
       send({ type: 'failed' })
     }

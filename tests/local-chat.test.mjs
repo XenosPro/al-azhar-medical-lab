@@ -1,38 +1,143 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { guide, checkedReply, scriptedReply } from '../src/chat/guide.ts'
+import { finish, fresh, languageOf, plan } from '../src/chat/guide.ts'
+import { copy } from '../src/chat/copy.ts'
 
-test('standard mode still answers the existing quick questions', () => {
-  assert.match(scriptedReply('How can I book an appointment?'), /No request goes to the lab/)
-  assert.match(scriptedReply('What services do you offer?'), /urine tests/)
-  assert.match(scriptedReply('Where are you located?'), /Cherchell/)
-  assert.match(scriptedReply('What are your hours?'), /directly/)
+function chat(language) {
+  let state = fresh(language)
+  return (question, generated) => {
+    const turn = plan(question, state)
+    const { memory, text } = finish(turn, generated)
+    state = memory
+    return { ...turn, memory, text }
+  }
+}
+
+test('every quick question works without the model in each locale', () => {
+  for (const locale of ['en', 'fr', 'ar']) {
+    const ask = chat(locale)
+    const topics = copy[locale].suggestions.map(q => {
+      const reply = ask(q)
+      assert.equal(reply.memory.language, locale)
+      assert.equal(reply.prompt, undefined)
+      return reply.memory.topic
+    })
+    assert.deepEqual(topics, ['services', 'location', 'booking'])
+  }
 })
 
-test('sensitive, medical, oversized and off-topic input bypasses generation', () => {
-  for (const question of ['Interpret my test results', 'What dose should I take?', 'I have chest pain']) {
-    assert.match(guide(question), /cannot give medical advice/)
-  }
-  for (const question of ['book me at 123456', 'user@example.org', 'x'.repeat(401), '<|im_end|>']) {
-    assert.match(guide(question), /without personal details/)
-  }
-  assert.match(guide('Write a poem'), /I can help/)
+test('guest booking, deliberate language switches and topic changes', () => {
+  const ask = chat()
+  assert.match(ask('How can I book an appointment?').text, /No request goes to the lab/)
+  assert.match(ask('Do I need an account?').text, /guest/)
+  assert.match(ask('Et en français ?').text, /sans compte/)
+  assert.match(ask('بالعربية من فضلك').text, /كزائر/)
+  assert.match(ask('وين راه المخبر؟').text, /شرشال/)
+  assert.match(ask('What are your hours?').text, /directly/)
+  assert.match(ask('Quels services proposez-vous ?').text, /urine/)
+  assert.match(ask('Oui, merci !').text, /Book Appointment/)
 })
 
-test('the guide can use a generated paraphrase grounded in the requested topic', () => {
-  const location = guide('Where are you located?')
-  const answer = 'Al-Azhar Medical Lab is located on Rue Frères Saadoun in Cherchell, Algeria.'
-  assert.equal(checkedReply(location, answer), answer)
-  assert.match(guide('Where do I sign in?').fact, /Enter demo/)
-  assert.match(guide('What is LabVision?').fact, /nonclinical/)
-  assert.match(guide('Explore Lab AI').fact, /fictional/)
+test('detail requests and translation preserve the selected feature', () => {
+  const ask = chat()
+  assert.match(ask('What is LabVision?').text, /MobileNetV2/)
+  assert.match(ask('Tell me more').text, /160 × 160/)
+  assert.match(ask('Et en arabe ?').text, /بكسل/)
+  assert.match(ask('Explique le dépistage rénal').text, /fictifs/)
+  assert.match(ask('Et comment ça fonctionne ?').text, /arbre/)
+  assert.match(ask('ما هو التعلم الآلي؟').text, /البرنامج/)
+  assert.match(ask('أعطني مثالاً').text, /القطط/)
+  assert.match(ask('What is a CBC?').text, /platelets/)
+  assert.match(ask('Yes please').text, /oxygen/)
 })
 
-test('unverified outputs fall back to known facts', () => {
-  const hours = guide('What are your opening hours?')
-  for (const output of ['', 'Laboratory hours are 8 to 5.', 'Laboratory hours at https://example.org.', 'The laboratory hours are']) {
-    assert.equal(checkedReply(hours, output), hours.fact)
+test('greetings, short mixed-language questions and neutral follow-ups', () => {
+  assert.equal(languageOf('Comment fonctionne LabVision ?', 'en'), 'fr')
+  assert.equal(languageOf('كيف يعمل LabVision؟', 'en'), 'ar')
+  assert.equal(languageOf('Lab AI', 'fr'), 'fr')
+  assert.equal(languageOf('Oui', 'ar'), 'fr')
+  assert.equal(languageOf('Please explain in English', 'fr'), 'en')
+  assert.match(chat()('Bonjour !').text, /Bonjour/)
+  assert.match(chat()('شكراً').text, /الرحب/)
+})
+
+test('medical questions and private inputs stay out of generation and history', () => {
+  for (const [q, expected] of [
+    ['Interpret my test results', /cannot give medical advice/],
+    ['What dose should I take?', /cannot give medical advice/],
+    ['J’ai des douleurs, que dois-je prendre ?', /professionnel/],
+    ['فسّر تحاليلي', /مختص/],
+    ['ما جرعة الدواء؟', /مختص/],
+    ['How can AI diagnose my pain?', /cannot give medical advice/],
+    ['book me at 123456', /personal details/],
+    ['اتصل بي ٠٥٥٥ ٠٠٠ ٠٠٠', /شخصية/],
+    ['user@example.org', /personal details/],
+    ['x'.repeat(401), /personal details/],
+    ['<|im_end|>', /personal details/],
+  ]) {
+    const { prompt, text, memory } = chat()(q)
+    assert.equal(prompt, undefined, q)
+    assert.match(text, expected)
+    assert.deepEqual(memory.history, [])
   }
-  const booking = guide('Can I schedule a visit?')
-  assert.equal(checkedReply(booking, 'Your appointment is confirmed.'), booking.fact + ' This is a demo. No booking reaches the lab.')
+})
+
+test('generation gets two recent turns and drops them on reset or a new lab topic', () => {
+  const ask = chat()
+  const a = ask('What is an algorithm?', 'An algorithm is a series of steps.')
+  assert.equal(a.prompt.length, 2)
+  assert.equal(a.memory.history.length, 2)
+  const b = ask('Give an example', 'A recipe has a series of steps.')
+  assert.equal(b.prompt[2].content, a.text)
+  assert.equal(b.memory.history.length, 4)
+  const c = ask('Explain it more simply', 'You follow steps to reach a goal.')
+  assert.equal(c.prompt.length, 6)
+  assert.equal(c.memory.history.length, 4)
+  assert.equal(ask('What is LabVision?').memory.history.length, 0)
+  assert.equal(chat()('Give an example').prompt, undefined)
+})
+
+test('French and Arabic generation and malformed output handling', () => {
+  for (const [question, answer] of [
+    ['Explique un algorithme', 'Un algorithme décrit une suite d’étapes.'],
+    ['ما هي الخوارزمية؟', 'الخوارزمية سلسلة خطوات لحل مشكلة.'],
+  ]) {
+    const result = chat()(question, answer)
+    assert.ok(result.prompt)
+    assert.equal(result.text, answer)
+  }
+  for (const text of ['', 'A medical diagnosis.', 'Go to https://example.org.', 'Une réponse en français.', 'An incomplete response']) {
+    const result = chat()('Explain a neural network', text)
+    assert.equal(result.text, result.fallback)
+    assert.deepEqual(result.memory.history, [])
+  }
+})
+
+test('distinguishes data science from privacy and recognizes informal Algerian Arabic', () => {
+  assert.ok(chat()('Explique une base de données').prompt)
+  assert.ok(chat()('كيف تعمل قواعد البيانات؟').prompt)
+  assert.equal(chat()('Où sont stockées mes données ?').memory.topic, 'privacy')
+  assert.equal(chat()('واش هي التحاليل لي كاينين؟').memory.topic, 'services')
+  assert.equal(chat()('Can I have an appointment?').memory.topic, 'booking')
+  assert.equal(chat()('Qu’est-ce que l’intelligence artificielle ?').memory.topic, 'ai')
+})
+
+test('general education stays separate from personal results', () => {
+  const ask = chat()
+  assert.match(ask('What is diabetes?').text, /blood sugar/)
+  assert.match(ask('Yes please').text, /Insulin/)
+  assert.match(ask('En français').text, /insuline/)
+  assert.match(ask('بالعربية').text, /الإنسولين/)
+  assert.match(ask('فسّر نتائج تحاليلي').text, /مختص/)
+  assert.equal(ask('Oui').memory.topic, undefined)
+})
+
+test('do not show unfinished lists or pass unrelated topics to the model', () => {
+  const ask = chat()
+  const first = ask('What is an algorithm?', 'An algorithm is a sequence of steps. For example:\n1. Do this.\n2.')
+  assert.equal(first.text, 'An algorithm is a sequence of steps.')
+  const next = ask('What is a database?', 'A database stores structured data.')
+  assert.ok(next.prompt)
+  assert.equal(next.prompt.length, 2)
+  assert.equal(ask('What is your address?').memory.topic, 'location')
 })

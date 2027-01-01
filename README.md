@@ -10,17 +10,24 @@ Run `npm ci` and `npm run dev` without an environment file. Only the Vite fronte
 - The demo never connects to Supabase, Render or Gemini. Original Pexels imagery and Google Fonts still use external asset requests. Hosting logs may include ordinary request metadata.
 - This branch does not alter existing accounts, data, database policies or deployments. Do not use it to accept real appointment requests.
 
-### Optional local chat
+### Multilingual local chat
 
-Open **Ask us** and choose **Try local AI** → **Load local AI**. Only that last click starts the worker and downloads the model. Standard replies still work during loading. Cancel, switch to scripted replies or close the chat to stop the worker. The page never calls the old chat service.
+Open **Ask us**. The assistant uses the browser language for the welcome and quick questions (English, French or Arabic). It follows the language of subsequent messages and supports explicit switches such as “Et en arabe ?”. Each bubble uses its own reading direction. Closing the chat clears the conversation, including the short context used for follow-ups.
 
-- Uses [SmolLM2-135M-Instruct, Q8](https://huggingface.co/onnx-community/SmolLM2-135M-Instruct-ONNX/tree/b8a5c0f183b78c55955a5364f610c36668b5e681) in a dedicated Web Worker via Transformers.js and WebAssembly on the CPU. Allow about 170 MB for weights, tokenizer and runtime, plus extra memory during inference. The model and tokenizer come from Hugging Face and its CDN, which receive ordinary download metadata. The runtime is served by this site. Browser caching depends on storage availability.
-- The guide matches short English questions to public facts about the demo. The model paraphrases one fact at a time. The app checks vocabulary and required details, falling back to the fact when needed. A limited safety filter redirects clinical questions. Use fictional, nonclinical examples only. This small model can make mistakes.
-- Messages stay in memory and are never added to download requests or the model cache. Questions are independent. A failed download, unsupported runtime or stalled generation returns to scripted replies. A tab running out of memory may still be closed by its browser.
+- **Standard mode** works immediately. The guide in `src/chat/topics.ts` contains the project facts and short educational explanations in all three languages. A question like “How can I book?” followed by “Do I need an account?” opens the guest instructions. Some Algerian Arabic expressions are recognized. Language and intent detection use heuristics, so ambiguous and mixed-language messages may be misunderstood.
+- **Optional local AI** adds generated answers to broader computing, data science and AI questions. Select **Try local AI** → **Load local AI**. The pinned [Qwen2.5-0.5B-Instruct Q8 export](https://huggingface.co/onnx-community/Qwen2.5-0.5B-Instruct-ONNX/tree/aaabb83c90b732de9a0b4408002d099d92969cd1) runs in a dedicated Web Worker on the CPU via Transformers.js and WebAssembly. The worker receives the current question and up to two recent technical exchanges for a follow-up. Lab facts, personal medical requests recognized by the filter and demo instructions stay on the guided path.
+- **Privacy and resources.** Allow about 550 MB for the model, tokenizer and runtime, plus additional RAM for inference. Only opting in downloads the model from Hugging Face and its CDN. Those hosts see ordinary download metadata. Model files may be cached or downloaded again. The site serves the runtime. Messages are kept in page memory, never in the model cache, URLs, analytics or backend requests. Once loaded, inference works offline while this tab stays open. Reopening the site offline is not guaranteed.
+- **Limits.** Use fictional examples only. A small language model can be slow or inaccurate. The topic and output filters are best-effort safeguards, not clinical validation. This assistant cannot book real visits, interpret personal results or give medical advice. A failed download, missing browser capability or timeout returns to guided replies. A low-memory device can close the tab. To release the model, switch to scripted replies or close the chat.
+
+The blood count and glucose examples draw on MedlinePlus guides to [complete blood counts](https://medlineplus.gov/lab-tests/complete-blood-count-cbc/) and [blood glucose tests](https://medlineplus.gov/lab-tests/blood-glucose-test/). These links are documentation only. The chat never fetches those pages.
 
 #### Verification
 
-Run `node --test tests/local-chat.test.mjs` with Node 24, then `npm run lint`, `npm run build` and `npm run preview`. In a fresh browser profile, verify that no model downloads until consent. After loading, go offline and ask “Where are you located?” and “What is LabVision?”. Close and reopen to verify reset. Block the model download in a fresh profile to check fallback and retry.
+Run `node --test tests/local-chat.test.mjs` with Node 24, then `npm run lint`, `npm run build` and `npm run preview`.
+
+1. In a fresh browser profile, open the chat and ask “What is LabVision?”, “Tell me more” and “Et en arabe ?”. Check the direction of each bubble. No model request should appear.
+2. Opt in and wait for local AI to become ready. Set the browser offline. Ask “What is an algorithm?”, “Give an example”, “Explique une base de données” and “ما هو الحاسوب؟”. Verify that messages produce no external requests.
+3. Close and reopen to check that the welcome and initial language return. Test cancellation during loading and generation. Block the download in a fresh profile to check retry and the multilingual fallback.
 
 ## Original application
 

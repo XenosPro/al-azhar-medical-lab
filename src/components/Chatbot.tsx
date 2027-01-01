@@ -1,5 +1,6 @@
 ﻿import { useEffect, useRef, useState } from 'react'
 import { useLocalChat } from '../chat/useLocalChat'
+import { copy } from '../chat/copy'
 import './Chatbot.css'
 
 type Message = {
@@ -7,17 +8,9 @@ type Message = {
   content: string
 }
 
-const initialMessage: Message = {
-  role: 'assistant',
-  content:
-    'Welcome! This is a local demo. Ask about services, location or booking. Please do not enter personal details.',
-}
-
-const suggestions = [
-  'What services do you offer?',
-  'Where are you located?',
-  'How can I book an appointment?',
-]
+const locale = navigator.language.split('-')[0]
+const initial = locale === 'fr' || locale === 'ar' ? locale : 'en'
+const initialMessage: Message = { role: 'assistant', content: copy[initial].welcome }
 
 export default function Chatbot() {
   const [isOpen, setIsOpen] = useState(false)
@@ -27,7 +20,8 @@ export default function Chatbot() {
 
   const ai = useLocalChat(content => {
     setMessages(current => [...current, { role: 'assistant', content }])
-  })
+  }, initial)
+  const t = copy[ai.language]
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -64,6 +58,7 @@ export default function Chatbot() {
         <section
           className="lab-chat-window"
           role="dialog"
+          lang={ai.language}
           aria-label="Al-Azhar Medical Lab virtual assistant"
         >
           <header className="lab-chat-header">
@@ -71,7 +66,7 @@ export default function Chatbot() {
               <div className="lab-chat-logo" aria-hidden="true">+</div>
               <div>
                 <strong>Al-Azhar Assistant</strong>
-                <span><i /> Local demo assistant</span>
+                <span><i /> {t.assistant}</span>
               </div>
             </div>
 
@@ -79,18 +74,19 @@ export default function Chatbot() {
               className="lab-chat-close"
               type="button"
               onClick={toggleChat}
-              aria-label="Close chat"
+              aria-label={t.close}
             >
               ×
             </button>
           </header>
 
           <div className="lab-chat-messages" aria-live="polite">
-            <div className="lab-chat-date">HOW CAN WE HELP?</div>
+            <div className="lab-chat-date">{t.help}</div>
 
             {messages.map((message, index) => (
               <div
                 className={`lab-chat-message ${message.role}`}
+                dir="auto"
                 key={`${index}-${message.role}`}
               >
                 {message.content}
@@ -99,7 +95,7 @@ export default function Chatbot() {
 
             {messages.length === 1 && (
               <div className="lab-chat-suggestions">
-                {suggestions.map((suggestion) => (
+                {t.suggestions.map((suggestion) => (
                   <button
                     type="button"
                     key={suggestion}
@@ -111,7 +107,7 @@ export default function Chatbot() {
               </div>
             )}
 
-            {ai.busy && <div className="lab-chat-message assistant lab-chat-typing">Thinking on this device…</div>}
+            {ai.busy && <div className="lab-chat-message assistant lab-chat-typing">{t.thinking}</div>}
             <div ref={bottomRef} />
           </div>
 
@@ -119,8 +115,9 @@ export default function Chatbot() {
             <input
               value={input}
               onChange={(event) => setInput(event.target.value)}
-              placeholder="Ask us a question..."
-              aria-label="Your message"
+              dir="auto"
+              placeholder={t.placeholder}
+              aria-label={t.message}
               autoComplete="off"
               spellCheck={false}
               maxLength={4000}
@@ -128,32 +125,31 @@ export default function Chatbot() {
             <button
               type="submit"
               disabled={!input.trim() || ai.busy}
-              aria-label="Send message"
+              aria-label={t.send}
             >
               ➤
             </button>
           </form>
 
-          <div className="lab-chat-disclaimer" aria-live="polite">
+          <div className="lab-chat-disclaimer" dir={ai.language === 'ar' ? 'rtl' : 'ltr'} aria-live="polite">
             {ai.mode === 'standard' && <>
-              Scripted replies · Clears on close · <button onClick={ai.confirm}>Try local AI</button>
+              {t.standard} · {t.clear} · <button onClick={ai.confirm}>{t.try}</button>
             </>}
             {ai.mode === 'confirm' && <>
-              SmolLM2 from Hugging Face (~170 MB). You may need to download it again if your browser cannot cache it.
-              Messages stay on this device and clear on close.
+              {t.notice}
               <br />
-              <button onClick={ai.start}>Load local AI</button> · <button onClick={() => ai.stop()}>Cancel</button>
+              <button onClick={ai.start}>{t.load}</button> · <button onClick={() => ai.stop()}>{t.cancel}</button>
             </>}
             {ai.mode === 'loading' && <>
-              <progress aria-label="Model download" max="100" value={ai.progress || undefined} />
-              {ai.progress === 100 ? 'Starting AI' : ai.progress ? `Model ${ai.progress}%` : 'Loading AI'} · Scripted replies ·{' '}
-              <button onClick={() => ai.stop()}>Cancel</button>
+              <progress aria-label={t.download} max="100" value={ai.progress || undefined} />
+              {ai.progress === 100 ? t.starting : ai.progress ? `${ai.progress}%` : t.loading} · {t.standard} ·{' '}
+              <button onClick={() => ai.stop()}>{t.cancel}</button>
             </>}
             {ai.mode === 'ready' && <>
-              Local AI · Clears on close · <button onClick={() => ai.stop()}>Use scripted replies</button>
+              {t.active} · {t.clear} · <button onClick={() => ai.stop()}>{t.stop}</button>
             </>}
             {ai.mode === 'failed' && <>
-              AI unavailable · Scripted replies active · <button onClick={ai.confirm}>Retry</button>
+              {t.error} · {t.standard} · <button onClick={ai.confirm}>{t.retry}</button>
             </>}
           </div>
         </section>

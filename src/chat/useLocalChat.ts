@@ -1,16 +1,27 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ChatEvent } from './local.worker'
-import { scriptedReply } from './guide'
+import { finish, fresh, plan, type Turn } from './guide'
+import type { Language } from './topics'
 
 type Mode = 'standard' | 'confirm' | 'loading' | 'ready' | 'failed'
 
-export function useLocalChat(append: (text: string) => void) {
+export function useLocalChat(append: (text: string) => void, initial: Language) {
+  const [language, setLanguage] = useState(initial)
+  const memory = useRef(fresh(initial))
   const [mode, setMode] = useState<Mode>('standard')
   const [progress, setProgress] = useState(0)
   const [busy, setBusy] = useState(false)
   const worker = useRef<Worker | null>(null)
   const timer = useRef<number | undefined>(undefined)
-  const pending = useRef('')
+  const pending = useRef<Turn | null>(null)
+
+  function reply(turn: Turn, generated?: string) {
+    const { memory: context, text } = finish(turn, generated)
+    memory.current = context
+    pending.current = null
+    setBusy(false)
+    append(text)
+  }
 
   useEffect(() => () => {
     clearTimeout(timer.current)
@@ -22,8 +33,12 @@ export function useLocalChat(append: (text: string) => void) {
     clearTimeout(timer.current)
     worker.current?.terminate()
     worker.current = null
-    if (pending.current && reason !== 'close') append(scriptedReply(pending.current))
-    pending.current = ''
+    if (pending.current && reason !== 'close') reply(pending.current)
+    if (reason === 'close') {
+      memory.current = fresh(initial)
+      setLanguage(initial)
+    }
+    pending.current = null
     setBusy(false)
     setProgress(0)
     setMode(reason === 'failed' ? 'failed' : 'standard')
@@ -55,9 +70,7 @@ export function useLocalChat(append: (text: string) => void) {
             setMode('ready')
             break
           case 'answer':
-            pending.current = ''
-            setBusy(false)
-            append(data.text)
+            if (pending.current) reply(pending.current, data.text)
             break
           case 'failed':
             fail()
@@ -69,13 +82,15 @@ export function useLocalChat(append: (text: string) => void) {
   }
 
   function ask(question: string) {
-    if (mode !== 'ready' || !worker.current) return append(scriptedReply(question))
     if (pending.current) return
-    pending.current = question
+    const turn = plan(question, memory.current)
+    setLanguage(turn.next.language)
+    if (!turn.prompt || mode !== 'ready' || !worker.current) return reply(turn)
+    pending.current = turn
     setBusy(true)
-    timer.current = window.setTimeout(() => stop('failed'), 60_000)
-    worker.current.postMessage(question)
+    timer.current = window.setTimeout(() => stop('failed'), 120_000)
+    worker.current.postMessage(turn.prompt)
   }
 
-  return { mode, progress, busy, ask, start, stop, confirm: () => setMode('confirm') }
+  return { language, mode, progress, busy, ask, start, stop, confirm: () => setMode('confirm') }
 }
