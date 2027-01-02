@@ -1,0 +1,11 @@
+{
+  "name": "al-azhar-chat-preview",
+  "main": "worker.js",
+  "compatibility_date": "2026-06-01",
+  "workers_dev": true,
+  "observability": { "enabled": false },
+  "ai": { "binding": "AI" },
+  "ratelimits": [
+    { "name": "LIMITER", "namespace_id": "710527", "simple": { "limit": 12, "period": 60 } }
+  ]
+}

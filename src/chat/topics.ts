@@ -51,24 +51,24 @@ export const topics = {
   assistant: {
     match: /this (chat|assistant)|how (does the chatbot|do you) work|who are you|qui es[- ]tu|qui etes[- ]vous|ce (chatbot|robot)|comment (fonctionne le chatbot|fonctionnes|marchez)|من انت|^كيف تعمل[ ؟!]*$|هذا المساعد/,
     answer: say(
-      'I’m the Al-Azhar demo guide. I answer in English, French and Arabic. Lab facts come from this site. With local AI enabled, I can also discuss computing and AI concepts.',
-      'Je suis le guide de la démo Al-Azhar. Je parle français, arabe et anglais. Les informations sur le laboratoire viennent du site. Avec l’IA locale, je peux aussi expliquer des notions d’informatique.',
-      'أنا مساعد النسخة التجريبية لمخبر الأزهر. أتحدث العربية والفرنسية والإنجليزية. أستعمل معلومات الموقع عن المخبر، ومع تفعيل النموذج المحلي يمكنني أيضاً شرح مفاهيم الحاسوب والذكاء الاصطناعي.'),
+      'I’m the Al-Azhar demo guide. Ask about the lab in English, French or Arabic. Turn on cloud AI to explore computing topics.',
+      'Je suis le guide de la démo Al-Azhar. Je réponds en français, arabe et anglais. Activez l’IA en ligne pour explorer l’informatique.',
+      'أنا مساعد النسخة التجريبية لمخبر الأزهر. أجيب بالعربية والفرنسية والإنجليزية. فعّل الذكاء السحابي لاستكشاف مواضيع الحاسوب.'),
     more: say(
-      'The optional LFM2.5 model runs in a browser worker. It uses the last two technical exchanges for context. Closing this window clears the conversation.',
-      'Le modèle LFM2.5 facultatif tourne dans le navigateur et utilise les deux derniers échanges techniques pour garder le contexte. Fermer la conversation efface les messages.',
-      'يعمل نموذج LFM2.5 الاختياري في متصفحك ويستفيد من آخر تبادلين تقنيين لفهم السياق. إغلاق المحادثة يمسح الرسائل.'),
+      'I answer lab questions in your browser. For technical explanations, I can send topic labels to Cloudflare Workers AI with your permission.',
+      'Je réponds aux questions sur le laboratoire dans votre navigateur. Avec votre accord, je peux envoyer des sujets techniques à Cloudflare Workers AI pour obtenir une explication.',
+      'أجيب عن أسئلة المخبر في متصفحك. بعد موافقتك يمكنني إرسال تصنيفات المواضيع التقنية إلى Cloudflare Workers AI لطلب شرح.'),
   },
   privacy: {
     match: /privacy|private|offline|upload|sent to|stored|save my|confidential|mes donnees|donnees personnelles|hors ligne|envoi|stocke|خصوصي|بياناتي|بيانات شخصيه|ترسل|تخزن|انترنت|ترفع/,
     answer: say(
-      'Your messages stay in this tab and clear when you close the chat. AI mode downloads a model, then generates replies on your device. Please leave personal information out.',
-      'Vos messages restent dans cet onglet et disparaissent à la fermeture du chat. Le mode IA télécharge un modèle puis répond sur votre appareil. Évitez les données personnelles.',
-      'تبقى رسائلك في هذا التبويب وتُمسح عند إغلاق المحادثة. ينزّل وضع الذكاء الاصطناعي النموذج ثم يجيب على جهازك. لا تشارك معلومات شخصية.'),
+      'Your messages stay in this tab and clear when you close the chat. Cloud AI receives only topic, language and explanation type, plus network metadata. Keep personal and medical details private.',
+      'Vos messages restent dans cet onglet et disparaissent à la fermeture du chat. L’IA reçoit le sujet, la langue et le type d’explication ainsi que les métadonnées réseau. Évitez les données personnelles et médicales.',
+      'تبقى رسائلك هنا وتُمسح عند إغلاق المحادثة. تتلقى الخدمة السحابية الموضوع واللغة ونوع الشرح ومعلومات الاتصال. تجنّب إرسال بيانات شخصية أو طبية.'),
     more: say(
-      'Hugging Face serves the model files and can see download metadata. Your browser may cache the files. Chat text is never included in the download.',
-      'Hugging Face fournit les fichiers et reçoit les métadonnées du téléchargement. Le navigateur peut conserver les fichiers en cache. Le texte du chat reste local.',
-      'يوفّر Hugging Face ملفات النموذج ويتلقى معلومات طلب التنزيل فقط. قد يحفظ المتصفح الملفات مؤقتاً. لا يتضمن الطلب نص المحادثة.'),
+      'Cloudflare can see your IP address when you request an AI explanation. Choose guided replies to keep chat processing on this device.',
+      'Cloudflare peut voir votre adresse IP quand vous demandez une explication par IA. Les réponses guidées fonctionnent sur votre appareil.',
+      'يمكن أن يرى Cloudflare عنوان IP عند طلب شرح بالذكاء السحابي. اختر الردود الإرشادية لمعالجة الأسئلة على جهازك.'),
   },
   hours: {
     match: /\b(hours?|open|opening|closed?|weekend|horaires?|ouvert\w*|ferm\w*|heures?)\b|ساعات|اوقات|وقيت|تفتح|تغلق|مفتوح|تخدمو/,
@@ -120,9 +120,9 @@ export const topics = {
       'L’intelligence artificielle permet à un logiciel de reconnaître des images ou de traiter le langage, par exemple. Ce site illustre les deux. Voulez-vous un exemple ?',
       'يتيح الذكاء الاصطناعي للبرامج أداء مهام مثل التعرّف على الصور وفهم اللغة. يوضح هذا الموقع المهمتين. هل تريد مثالاً؟'),
     more: say(
-      'LabVision finds visual patterns in example images. The optional chat model works with words instead, predicting one piece of text at a time on your device.',
-      'LabVision repère des motifs dans les images. Le modèle de conversation, lui, prédit la suite du texte sur votre appareil, morceau par morceau.',
-      'يبحث LabVision عن أنماط في الصور، بينما يتوقع نموذج المحادثة الجزء التالي من النص خطوة بخطوة على جهازك.'),
+      'LabVision finds visual patterns in images on your device. The optional cloud model generates text about computing concepts.',
+      'LabVision repère des motifs dans les images sur votre appareil. L’IA en ligne génère des explications sur l’informatique.',
+      'يبحث LabVision عن أنماط في الصور على جهازك. ويولّد النموذج السحابي شروحات لمفاهيم الحاسوب.'),
   },
   learning: {
     match: /machine learning|apprentissage automatique|apprentissage machine|تعلم الالي|تعلم الاله|تعلم الالات/,

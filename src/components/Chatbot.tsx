@@ -43,7 +43,7 @@ export default function Chatbot() {
       ...current.slice(-10),
       { role: 'user', content },
     ])
-    ai.ask(content)
+    void ai.ask(content)
     setInput('')
   }
 
@@ -139,11 +139,6 @@ export default function Chatbot() {
               {t.notice}
               <br />
               <button onClick={ai.start}>{t.load}</button> · <button onClick={() => ai.stop()}>{t.cancel}</button>
-            </>}
-            {ai.mode === 'loading' && <>
-              <progress aria-label={t.download} max="100" value={ai.progress || undefined} />
-              {ai.progress === 100 ? t.starting : ai.progress ? `${ai.progress}%` : t.loading} · {t.standard} ·{' '}
-              <button onClick={() => ai.stop()}>{t.cancel}</button>
             </>}
             {ai.mode === 'ready' && <>
               {t.active} · {t.clear} · <button onClick={() => ai.stop()}>{t.stop}</button>

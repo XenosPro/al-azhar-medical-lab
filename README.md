@@ -6,28 +6,34 @@ Run `npm ci` and `npm run dev` without an environment file. Only the Vite fronte
 
 - Choose Patient Sign In → Enter demo to explore a fictional patient and the admin dashboard. Registration opens the same sample profile. No credentials are required.
 - Try booking as a guest or a sample patient. Only the service, date and time are selectable. Appointments and status changes live in this page's memory. Reload to reset.
-- Lab AI switches between two read-only examples with illustrative percentages. The chat starts with scripted replies and offers optional on-device generation. Closing it clears messages. LabVision still runs the real TensorFlow.js model locally. Use only nonclinical sample images.
+- Lab AI switches between two read-only examples with illustrative percentages. The chat starts with guided replies and offers optional Cloudflare Workers AI explanations. Closing it clears messages. LabVision still runs the real TensorFlow.js model locally. Use only nonclinical sample images.
 - The demo never connects to Supabase, Render or Gemini. Original Pexels imagery and Google Fonts still use external asset requests. Hosting logs may include ordinary request metadata.
-- This branch does not alter existing accounts, data, database policies or deployments. Do not use it to accept real appointment requests.
+- The branch uses a dedicated preview Worker and leaves the production app and database alone. Do not use it to accept real appointment requests.
 
-### Multilingual local chat
+### Multilingual hybrid chat
 
 Open **Ask us**. The assistant uses the browser language for the welcome and quick questions (English, French or Arabic). It follows the language of subsequent messages and supports explicit switches such as “Et en arabe ?”. Each bubble uses its own reading direction. Closing the chat clears the conversation, including the short context used for follow-ups.
 
 - **Standard mode** works immediately. The guide in `src/chat/topics.ts` contains the project facts and short educational explanations in all three languages. A question like “How can I book?” followed by “Do I need an account?” opens the guest instructions. Some Algerian Arabic expressions are recognized. Language and intent detection use heuristics, so ambiguous and mixed-language messages may be misunderstood.
-- **Optional local AI** adds generated answers to broader computing, data science and AI questions. Select **Try local AI** → **Load local AI**. The pinned [Liquid LFM2.5-350M Q4_0 GGUF](https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF/blob/657e078c94084481950a2d555a941481f715536b/LFM2.5-350M-Q4_0.gguf) runs in a dedicated Web Worker on the CPU via wllama (llama.cpp compiled to WebAssembly). The worker receives the current question and up to two recent technical exchanges for a follow-up. Lab facts, personal medical requests recognized by the filter and demo instructions stay on the guided path.
-- **Privacy and resources.** Allow about 230 MB for the first load (219 MB for the model including the tokenizer, plus about 10 MB for the runtime and worker before compression), plus additional RAM for inference. Only opting in downloads the model from Hugging Face and its CDN. Those hosts see ordinary download metadata. The browser can cache and reuse the model on this device. Clearing site data or changing browser or preview domain may trigger another download. The site serves the runtime. Messages are kept in page memory, never in the model cache, URLs, analytics or backend requests. Once loaded, inference works offline while this tab stays open. Reopening the site offline is not guaranteed.
-- **Limits.** Use fictional examples only. A small language model can be slow or inaccurate. The topic and output filters are best-effort safeguards, not clinical validation. This assistant cannot book real visits, interpret personal results or give medical advice. A failed download, missing browser capability or timeout returns to guided replies. A low-memory device can close the tab. To release the model, switch to scripted replies or close the chat.
+- **Optional cloud AI** is enabled per session through **Try cloud AI** → **Enable AI**. No AI model is downloaded to the browser. The browser recognizes a set of computing topics and follow-up requests in English, French and Arabic. For example, “Compare a CPU and a GPU” sends only the labels `en`, `cpu`, `gpu` and `compare`. The Worker generates an explanation from these labels. Wording and details outside the supported topics may be lost.
+- **Privacy.** The browser keeps the conversation in page memory and clears it on close. It never sends free text, prior messages or lab records to the Worker. Cloudflare receives the selected labels and ordinary network metadata including the IP address. Guided replies, recognized medical questions and personal details remain local. Filters are imperfect. Use fictional examples only.
+- **Failure handling.** A timeout, network error, rate limit or AI service failure restores guided mode. Closing the chat or switching off AI aborts pending fetches. Invalid replies are discarded. This demo cannot book real visits, interpret results or give medical advice.
+
+#### Preview Worker
+
+The standalone module in `cloudflare/worker.js` runs at `al-azhar-chat-preview.anisabdess01.workers.dev/chat`. Its native bindings and disabled observability are declared in `cloudflare/wrangler.jsonc`. For a manual update from an authenticated Cloudflare CLI, use `npx wrangler deploy --config cloudflare/wrangler.jsonc`. A GitHub push updates the frontend independently. No Cloudflare API key belongs in the frontend.
+
+Only the exact Vercel branch origin is allowed by the browser policy. Local development and other preview domains fall back to guided replies. Origin checks do not authenticate callers. The Worker validates fixed labels, accepts no custom prompts, and uses a shared rate limit of 12 calls per minute per Cloudflare location. This limits bursts without creating visitor profiles and does not guarantee a daily usage cap. Review the allowed origin before promoting to production.
 
 The blood count and glucose examples draw on MedlinePlus guides to [complete blood counts](https://medlineplus.gov/lab-tests/complete-blood-count-cbc/) and [blood glucose tests](https://medlineplus.gov/lab-tests/blood-glucose-test/). These links are documentation only. The chat never fetches those pages.
 
 #### Verification
 
-Run `node --test tests/local-chat.test.mjs` with Node 24, then `npm run lint`, `npm run build` and `npm run preview`.
+Run `node --test tests/*.test.mjs` on Node 24, then `npm run lint` and `npm run build`.
 
-1. In a fresh browser profile, open the chat and ask “What is LabVision?”, “Tell me more” and “Et en arabe ?”. Check the direction of each bubble. No model request should appear.
-2. Opt in and wait for local AI to become ready. Set the browser offline. Ask “What is an algorithm?”, “Give an example”, “Explique une base de données” and “ما هو الحاسوب؟”. Verify that messages produce no external requests.
-3. Go back online. Close and reopen to check that the welcome and initial language return. Load the model again with the same browser and check for reuse of the cached GGUF file. Test cancellation during loading and generation. Block the download in a fresh profile to check retry and the multilingual fallback.
+1. Open the branch preview and ask “What is LabVision?” or “Comment prendre rendez-vous ?”. No AI request should appear.
+2. Enable cloud AI and ask “Compare a CPU and a GPU”, “Give an example”, “Explique une base de données” or “ما هي الخوارزمية؟”. Check the request body contains only labels. Lab questions still work locally.
+3. Close the chat during generation, reopen it and check that guided mode returns. Block the Worker request to verify the fallback and retry controls.
 
 ## Original application
 

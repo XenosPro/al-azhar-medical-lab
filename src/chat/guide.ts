@@ -1,6 +1,7 @@
+import { matchesConcept } from './concepts.ts'
 import { say, topics, type Language, type Topic } from './topics.ts'
 
-export type ChatLine = { role: 'user' | 'assistant' | 'system', content: string }
+export type ChatLine = { role: 'user' | 'assistant', content: string }
 export type Memory = {
   language: Language
   topic?: Topic | 'technical'
@@ -10,14 +11,14 @@ export type Memory = {
 export type Turn = {
   next: Memory
   fallback: string
-  prompt?: ChatLine[]
+  technical?: true
 }
 
 export function fresh(language: Language = 'en'): Memory {
   return { language, history: [] }
 }
 
-function normalize(input: string) {
+export function normalize(input: string) {
   return input.toLowerCase().normalize('NFKD')
     .replace(/[\p{M}ـ]/gu, '').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
     .replace(/[’']/g, ' ').replace(/\s+/g, ' ').trim()
@@ -38,8 +39,8 @@ export function languageOf(input: string, previous: Language): Language {
   return previous
 }
 
-const personal = /[<>@]|(?:\p{N}[ .()+-]*){4}|ignore (all|previous)|system prompt|ignore les|تجاهل التعليمات|رقم هاتفي/iu
-const clinical = /diagnos|symptom|medicin|medicam|medicat|dosage|\bdose|prescri|treat|pain\b|interpret|abnormal|my (test|result|blood|urine|health|glucose)|test results?|should i (take|get|fast)|fasting|emergen|do i have (?!to|an account)|douleur|traitement|ordonnance|mes (analyses|resultats)|mon (taux|analyse)|j ai (mal|du diabete)|a jeun|urgence|تشخيص|شخصني|اعراض|اعاني|عندي (الم|مرض|سكري)|نتيجتي|نتايجي|نتائج تح|نتائج الفحص|تحاليلي|تحاليل دمي|غير طبيعي|دواء|دوائي|علاج|جرعه|الم في|اشعر|صيام|طوارئ/
+const personal = /my name is|my (?:phone|email|address|id)\b|i live at|je m appelle|mon (?:nom|numero|adresse|courriel)|اسمي |عنواني|هاتفي|بريدي|https?:|www\.|[<>@]|(?:\p{N}[ .()+-]*){4}|ignore (all|previous)|system prompt|ignore les|تجاهل التعليمات|رقم هاتفي/iu
+const clinical = /my (?:symptoms|diagnosis|prescription|medication)|mes symptomes|وصفتي|diagnos|symptom|medicin|medicam|medicat|dosage|\bdose|prescri|treat|pain\b|interpret|abnormal|my (test|result|blood|urine|health|glucose)|test results?|should i (take|get|fast)|fasting|emergen|do i have (?!to|an account)|douleur|traitement|ordonnance|mes (analyses|resultats)|mon (taux|analyse)|j ai (mal|du diabete)|a jeun|urgence|تشخيص|شخصني|اعراض|اعاني|عندي (الم|مرض|سكري)|نتيجتي|نتايجي|نتائج تح|نتائج الفحص|تحاليلي|تحاليل دمي|غير طبيعي|دواء|دوائي|علاج|جرعه|الم في|اشعر|صيام|طوارئ/
 const advice = say(
   'I cannot give medical advice or interpret personal results. Please speak with a qualified healthcare professional.',
   'Je ne peux pas poser de diagnostic ni interpréter vos résultats personnels. Consultez un professionnel de santé.',
@@ -52,20 +53,15 @@ const help = say(
   'I can help with bookings, tests and AI. Try “How does LabVision work?” or ask me in French or Arabic.',
   'Je peux vous aider avec les rendez-vous, les analyses et l’IA. Essayez « Comment fonctionne LabVision ? »',
   'يمكنني مساعدتك في الحجز والتحاليل والذكاء الاصطناعي. جرّب سؤال «كيف يعمل LabVision؟»')
-const followUp = /\b(yes|sure|more|it|that|those|these|then|example|simpl\w*|elaborate|details?|another|again|easier|explain|mean|oui|volontiers|ca|cela|plus|ensuite|exemple|davantage|continue|pareil|facile|autre|vulgarise|comment|pourquoi|explique\w*|how|why|them)\b|نعم|اجل|اكيد|ايه|زيد|وضح|اشرح|بسط|مثال|كيف|لماذا|المزيد|اكثر|تابع|بعدها|ذلك|هذا|فهمت|فهمني|لم افهم|يعني|دوره|انظر|ممكن|كمل/
+const followUp = /compare|comparaison|قارن|\b(yes|sure|more|it|that|those|these|then|example|simpl\w*|elaborate|details?|another|again|easier|explain|mean|oui|volontiers|ca|cela|plus|ensuite|exemple|davantage|continue|pareil|facile|autre|vulgarise|comment|pourquoi|explique\w*|how|why|them)\b|نعم|اجل|اكيد|ايه|زيد|وضح|اشرح|بسط|مثال|كيف|لماذا|المزيد|اكثر|تابع|بعدها|ذلك|هذا|فهمت|فهمني|لم افهم|يعني|دوره|انظر|ممكن|كمل/
 const switchLanguage = /\b(arabic|arabe|french|francais|english|anglais)\b|بالعربي|بالفرنسي|بالانجليزي|^(عربي|فرنسي|انجليزي)/
-const technical = /\b(ai|ia|ml|llms?|cnn|nlp|python|javascript|programming|code|algorith\w*|comput\w*|data\w*|model\w*|neural|networks?|neurones?|reseau\w*|intelligence|learning|apprentissage|training|inference|program\w*|logiciel|codage|informatique|ordinateur|donnees|programmation|automatisation|apprend\w*|method\w*|math\w*|statistic\w*|statistique\w*|probabilit\w*|vector\w*|matri\w*|calcul\w*|hardware|laptop|science|transformers?|random forest|foret|classification|embeddings?|chatbot|robot\w*|overfitting|regression|deep|software|train\w*|tensor\w*|mobilenet\w*|api|gpu|cpu|onnx|webassembly)\b|ذكاء|اصطناع|تعلم|تدريب|نموذج|نماذج|البيانات|برمجه|البرمجيات|الاحصاء|الرياضيات|حاسب|كمبيوتر|قواعد بيانات|بايثون|تقنيه|الخوارزم|شبك|العصب|غابه|تصنيف|حاسوب|روبوت/
-const sensitiveDomain = /\b(health|lab|hospital|doctor|drugs?|blood|cells?|patients?|disease|cancer|kidney|clinical|diabet\w*|test|medical\w*|sante|soins|sang|patient\w*|maladie|labo\w*|depistage|result\w*)\b|الصحه|مرض|طبي|خلايا|الدم|الكلي|تحليل|مخبر|السكري/
-const prompt = say(
-  'You teach computing. Answer in English in two short sentences. Use plain language without lists. Never give medical advice or invent lab details.',
-  'Tu enseignes l’informatique. Réponds uniquement en français en deux phrases courtes sans liste. Aucun conseil médical ni détail inventé sur le laboratoire.',
-  'أنت معلم حاسوب. أجب بالعربية فقط في جملتين قصيرتين دون قوائم. لا تقدم نصائح طبية ولا تخترع معلومات عن المخبر.')
+const sensitiveDomain = /pregnan|allerg|covid|hiv\b|asthma|insulin|malaria|مريض|حامل|الانسولين|سرطان|دواء|\b(health|lab|hospital|doctor|drugs?|blood|cells?|patients?|disease|cancer|kidney|clinical|diabet\w*|test|medical\w*|sante|soins|sang|patient\w*|maladie|labo\w*|depistage|result\w*)\b|الصحه|مرض|طبي|خلايا|الدم|الكلي|تحليل|مخبر|السكري/
 const technicalFallback = say(
-  'I don’t have a reliable answer yet. Could you ask about one specific part or try local AI?',
-  'Je n’ai pas de réponse fiable pour le moment. Pouvez-vous préciser un point ou essayer l’IA locale ?',
-  'لا أملك إجابة موثوقة الآن. هل يمكنك تحديد نقطة واحدة أو تجربة النموذج المحلي؟')
+  'I don’t have a reliable answer yet. Could you ask about one specific part or try a question about algorithms?',
+  'Je n’ai pas de réponse fiable pour le moment. Pouvez-vous préciser un point ou poser une question sur les algorithmes ?',
+  'لا أملك إجابة موثوقة الآن. هل يمكنك تحديد نقطة واحدة أو طرح سؤال عن الخوارزميات؟')
 
-// These short examples are also available before the model loads. Use the
+// These short examples are also available without cloud AI. Use the
 // last user topic, never an unverified model output, to choose a fallback.
 function exampleFor(lines: ChatLine[]) {
   const subject = normalize(lines.filter(line => line.role === 'user').map(line => line.content).join(' '))
@@ -110,7 +106,7 @@ export function plan(question: string, memory: Memory): Turn {
   const follow = followUp.test(q)
   const guest = previous === 'booking' && /guest|account|compte|invite|زائر|حساب/.test(q)
   const explicit = keys.find(key => topics[key].match.test(q))
-  const tech = technical.test(q) && !sensitiveDomain.test(q)
+  const tech = matchesConcept(q) && !sensitiveDomain.test(q)
   const refersBack = /\b(it|that|those|them|celui|celle|il|elle|ca)\b|تدريبه|يعمل هذا|تعمل هذه/.test(q)
   const affirmative = /^(yes|sure|oui|volontiers|نعم|اجل|اكيد|ايه)($|[ ,.؟!])/.test(q)
   let topic = explicit
@@ -128,13 +124,13 @@ export function plan(question: string, memory: Memory): Turn {
   }
   if (tech || (previous === 'technical' && (follow || translation) && !sensitiveDomain.test(q))) {
     const user: ChatLine = { role: 'user', content: question }
-    const continuing = previous === 'technical' && (refersBack || (!tech && (follow || translation)))
+    const continuing = previous === 'technical' && (refersBack || /compare|comparaison|قارن/.test(q) || (!tech && (follow || translation)))
     const history = continuing ? memory.history : []
     const lines = [...history, user]
     return {
       next: { language, topic: 'technical', history: lines },
       fallback: exampleFor(lines)[language],
-      prompt: [{ role: 'system', content: prompt[language] }, ...history, user],
+      technical: true,
     }
   }
   return { next: fresh(language), fallback: help[language] }
@@ -142,7 +138,7 @@ export function plan(question: string, memory: Memory): Turn {
 
 export function finish(turn: Turn, generated?: string): { memory: Memory, text: string } {
   const { next, fallback } = turn
-  if (!turn.prompt) return { memory: next, text: fallback }
+  if (!turn.technical) return { memory: next, text: fallback }
   // The model may hit its token limit. Discard unfinished lists and fragments.
   const paragraph = generated?.trim().split(/\n\s*(?:[-*]|\d+[.)])/)[0] ?? ''
   const sentences = paragraph.match(/[^.!?؟]*[.!?؟]+(?=\s|$)/gu) ?? []

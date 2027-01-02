@@ -1,19 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
-import type { ChatEvent } from './local.worker'
 import { finish, fresh, plan, type Turn } from './guide'
+import { explain, intent } from './cloud'
 import type { Language } from './topics'
 
-type Mode = 'standard' | 'confirm' | 'loading' | 'ready' | 'failed'
+type Mode = 'standard' | 'confirm' | 'ready' | 'failed'
 
 export function useLocalChat(append: (text: string) => void, initial: Language) {
   const [language, setLanguage] = useState(initial)
   const memory = useRef(fresh(initial))
   const [mode, setMode] = useState<Mode>('standard')
-  const [progress, setProgress] = useState(0)
   const [busy, setBusy] = useState(false)
-  const worker = useRef<Worker | null>(null)
-  const timer = useRef<number | undefined>(undefined)
-  const pending = useRef<Turn | null>(null)
+  const pending = useRef<{ turn: Turn, controller: AbortController } | null>(null)
 
   function reply(turn: Turn, generated?: string) {
     const { memory: context, text } = finish(turn, generated)
@@ -24,73 +21,49 @@ export function useLocalChat(append: (text: string) => void, initial: Language) 
   }
 
   useEffect(() => () => {
-    clearTimeout(timer.current)
-    worker.current?.terminate()
-    worker.current = null
+    pending.current?.controller.abort()
+    pending.current = null
   }, [])
 
   function stop(reason: 'standard' | 'failed' | 'close' = 'standard') {
-    clearTimeout(timer.current)
-    worker.current?.terminate()
-    worker.current = null
-    if (pending.current && reason !== 'close') reply(pending.current)
+    const job = pending.current
+    pending.current = null
+    job?.controller.abort()
+    if (job && reason !== 'close') reply(job.turn)
     if (reason === 'close') {
       memory.current = fresh(initial)
       setLanguage(initial)
     }
-    pending.current = null
     setBusy(false)
-    setProgress(0)
     setMode(reason === 'failed' ? 'failed' : 'standard')
   }
 
   function start() {
-    if (worker.current) return
-    setMode('loading')
-    try {
-      if (typeof WebAssembly === 'undefined') throw new Error('Unsupported browser')
-      const current = new Worker(new URL('./local.worker.ts', import.meta.url), { type: 'module' })
-      worker.current = current
-      const fail = () => { if (worker.current === current) stop('failed') }
-      const armTimeout = () => {
-        clearTimeout(timer.current)
-        timer.current = window.setTimeout(fail, 120_000)
-      }
-      armTimeout()
-      current.onerror = current.onmessageerror = fail
-      current.onmessage = ({ data }: MessageEvent<ChatEvent>) => {
-        if (worker.current !== current) return
-        clearTimeout(timer.current)
-        switch (data.type) {
-          case 'progress':
-            setProgress(data.percent)
-            armTimeout()
-            break
-          case 'ready':
-            setMode('ready')
-            break
-          case 'answer':
-            if (pending.current) reply(pending.current, data.text)
-            break
-          case 'failed':
-            fail()
-        }
-      }
-    } catch {
-      stop('failed')
-    }
+    if (mode !== 'confirm') return
+    // No pre-consent conversation may influence a cloud request.
+    if (memory.current.topic === 'technical') memory.current = fresh(language)
+    setMode('ready')
   }
 
-  function ask(question: string) {
+  async function ask(question: string) {
     if (pending.current) return
     const turn = plan(question, memory.current)
     setLanguage(turn.next.language)
-    if (!turn.prompt || mode !== 'ready' || !worker.current) return reply(turn)
-    pending.current = turn
+    const request = mode === 'ready' ? intent(turn) : null
+    if (!request) return reply(turn)
+    const controller = new AbortController()
+    pending.current = { turn, controller }
     setBusy(true)
-    timer.current = window.setTimeout(() => stop('failed'), 120_000)
-    worker.current.postMessage(turn.prompt)
+    const timer = window.setTimeout(() => controller.abort(), 15000)
+    try {
+      const text = await explain(request, controller.signal)
+      if (pending.current?.controller === controller) reply(turn, text)
+    } catch {
+      if (pending.current?.controller === controller) stop('failed')
+    } finally {
+      window.clearTimeout(timer)
+    }
   }
 
-  return { language, mode, progress, busy, ask, start, stop, confirm: () => setMode('confirm') }
+  return { language, mode, busy, ask, start, stop, confirm: () => setMode('confirm') }
 }
