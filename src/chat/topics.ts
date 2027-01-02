@@ -5,7 +5,7 @@ export const say = (en: string, fr: string, ar: string) => ({ en, fr, ar })
 
 export const topics = {
   booking: {
-    match: /\b(book\w*|appointments?|visit|reserv\w*|schedul\w*|rendez[ -]?vous|rdv|creneau)\b|حجز|احجز|موعد|مواعيد/,
+    match: /\b(book|booking\w*|appointments?|visit|reserv\w*|schedul\w*|rendez[ -]?vous|rdv|creneau)\b|حجز|احجز|موعد|مواعيد/,
     answer: say(
       'Choose Book Appointment, then pick a service, date and time. No request goes to the lab. Would you like to try it as a guest?',
       'Ouvrez « Book Appointment », puis choisissez une analyse, une date et une heure. Rien n’est envoyé au laboratoire. Voulez-vous essayer sans compte ?',
@@ -25,6 +25,17 @@ export const topics = {
       'The browser resizes the image to 160 × 160 pixels. MobileNetV2 looks for visual patterns and scores two labels, parasitized and uninfected. The image stays on your device. The scores are educational.',
       'Le navigateur redimensionne l’image à 160 × 160 pixels. MobileNetV2 repère des motifs visuels et attribue un score à deux classes, cellule parasitée et cellule non infectée. L’image reste sur votre appareil. Les scores sont pédagogiques.',
       'يغيّر المتصفح حجم الصورة إلى 160 × 160 بكسل. يبحث النموذج عن أنماط بصرية ثم يعطي درجتين لفئتين، خلية مصابة بالطفيلي وخلية غير مصابة. تبقى الصورة على جهازك والنتائج للتوضيح فقط.'),
+  },
+  detection: {
+    match: /(?:ai|artificial intelligence).*(?:detect|recogniz).*(?:disease|illness)|(?:ia|intelligence artificielle).*detect.*maladie|الذكاء.*(?:كشف|اكتشاف).*مرض|الذكاء.*اكتشاف.*امراض/,
+    answer: say(
+      'AI can learn patterns from labeled examples. In this demo, LabVision classifies sample images and Lab AI shows fictional screening cases. Would you like a simple example?',
+      'L’IA apprend à reconnaître des motifs à partir d’exemples annotés. LabVision classe des images et Lab AI présente des cas fictifs. Vous voulez un exemple simple ?',
+      'يتعلم الذكاء الاصطناعي تمييز الأنماط من أمثلة مصنّفة. يعرض Lab AI حالات افتراضية ويصنّف LabVision صوراً تجريبية. هل تريد مثالاً بسيطاً؟'),
+    more: say(
+      'Imagine learning to sort photos by studying examples. The model does something similar with pixels. It can make mistakes, so the demo cannot diagnose anyone.',
+      'Imaginez apprendre à trier des photos en regardant des exemples. Le modèle fait de même avec les pixels. Il peut se tromper et la démo ne pose aucun diagnostic.',
+      'تخيّل أنك تتعلم ترتيب الصور من أمثلة. يتعلم النموذج بطريقة مشابهة من نقاط الصورة. قد يخطئ ولا يمكن استخدام العرض للتشخيص.'),
   },
   screening: {
     match: /lab\s?ai|screening|\bckd\b|kidney|depistage|renal|الكلي|الكليتين|الكشف المبكر/,
@@ -51,27 +62,27 @@ export const topics = {
   assistant: {
     match: /this (chat|assistant)|how (does the chatbot|do you) work|who are you|qui es[- ]tu|qui etes[- ]vous|ce (chatbot|robot)|comment (fonctionne le chatbot|fonctionnes|marchez)|من انت|^كيف تعمل[ ؟!]*$|هذا المساعد/,
     answer: say(
-      'I’m the Al-Azhar demo guide. Ask about the lab in English, French or Arabic. Turn on cloud AI to explore computing topics.',
-      'Je suis le guide de la démo Al-Azhar. Je réponds en français, arabe et anglais. Activez l’IA en ligne pour explorer l’informatique.',
-      'أنا مساعد النسخة التجريبية لمخبر الأزهر. أجيب بالعربية والفرنسية والإنجليزية. فعّل الذكاء السحابي لاستكشاف مواضيع الحاسوب.'),
+      'I’m the Al-Azhar demo guide. Ask about the lab in English, French or Arabic. Enable cloud AI for open-ended questions.',
+      'Je suis le guide de la démo Al-Azhar. Activez l’IA en ligne pour discuter d’autres sujets en français, arabe ou anglais.',
+      'أنا مساعد النسخة التجريبية لمخبر الأزهر. فعّل الذكاء السحابي لطرح أسئلة عامة بالعربية أو الفرنسية أو الإنجليزية.'),
     more: say(
-      'I answer lab questions in your browser. For technical explanations, I can send topic labels to Cloudflare Workers AI with your permission.',
-      'Je réponds aux questions sur le laboratoire dans votre navigateur. Avec votre accord, je peux envoyer des sujets techniques à Cloudflare Workers AI pour obtenir une explication.',
-      'أجيب عن أسئلة المخبر في متصفحك. بعد موافقتك يمكنني إرسال تصنيفات المواضيع التقنية إلى Cloudflare Workers AI لطلب شرح.'),
+      'I answer lab questions locally. With permission, I send screened general questions to Cloudflare Workers AI.',
+      'Je réponds localement sur le laboratoire. Avec votre accord, je transmets les questions générales filtrées à Cloudflare Workers AI.',
+      'أجيب عن أسئلة المخبر على جهازك. بموافقتك أرسل الأسئلة العامة بعد فحصها إلى Cloudflare Workers AI.'),
   },
   privacy: {
     match: /privacy|private|offline|upload|sent to|stored|save my|confidential|mes donnees|donnees personnelles|hors ligne|envoi|stocke|خصوصي|بياناتي|بيانات شخصيه|ترسل|تخزن|انترنت|ترفع/,
     answer: say(
-      'Your messages stay in this tab and clear when you close the chat. Cloud AI receives only topic, language and explanation type, plus network metadata. Keep personal and medical details private.',
-      'Vos messages restent dans cet onglet et disparaissent à la fermeture du chat. L’IA reçoit le sujet, la langue et le type d’explication ainsi que les métadonnées réseau. Évitez les données personnelles et médicales.',
-      'تبقى رسائلك هنا وتُمسح عند إغلاق المحادثة. تتلقى الخدمة السحابية الموضوع واللغة ونوع الشرح ومعلومات الاتصال. تجنّب إرسال بيانات شخصية أو طبية.'),
+      'Guided replies run here. With cloud AI enabled, Cloudflare receives your screened question, language, up to two earlier AI replies and your IP. Filters can miss details. Keep personal and medical information private.',
+      'Les réponses guidées sont locales. En mode IA, Cloudflare reçoit votre question filtrée, la langue, jusqu’à deux réponses IA précédentes et votre IP. Évitez toute donnée personnelle ou médicale.',
+      'الردود الإرشادية محلية. عند التفعيل يتلقى Cloudflare سؤالك بعد الفحص واللغة وآخر ردّين للذكاء الاصطناعي وعنوان IP. لا تشارك بيانات شخصية أو طبية.'),
     more: say(
       'Cloudflare can see your IP address when you request an AI explanation. Choose guided replies to keep chat processing on this device.',
       'Cloudflare peut voir votre adresse IP quand vous demandez une explication par IA. Les réponses guidées fonctionnent sur votre appareil.',
       'يمكن أن يرى Cloudflare عنوان IP عند طلب شرح بالذكاء السحابي. اختر الردود الإرشادية لمعالجة الأسئلة على جهازك.'),
   },
   hours: {
-    match: /\b(hours?|open|opening|closed?|weekend|horaires?|ouvert\w*|ferm\w*|heures?)\b|ساعات|اوقات|وقيت|تفتح|تغلق|مفتوح|تخدمو/,
+    match: /\b(hours?|open(?! source)|opening|closed?|weekend|horaires?|ouvert\w*|ferm\w*|heures?)\b|ساعات|اوقات|وقيت|تفتح|تغلق|مفتوح|تخدمو/,
     answer: say(
       'Please check with the laboratory directly for current opening hours. The booking times here are examples.',
       'Vérifiez les horaires auprès du laboratoire. Les créneaux affichés ici sont fictifs.',
@@ -120,9 +131,9 @@ export const topics = {
       'L’intelligence artificielle permet à un logiciel de reconnaître des images ou de traiter le langage, par exemple. Ce site illustre les deux. Voulez-vous un exemple ?',
       'يتيح الذكاء الاصطناعي للبرامج أداء مهام مثل التعرّف على الصور وفهم اللغة. يوضح هذا الموقع المهمتين. هل تريد مثالاً؟'),
     more: say(
-      'LabVision finds visual patterns in images on your device. The optional cloud model generates text about computing concepts.',
-      'LabVision repère des motifs dans les images sur votre appareil. L’IA en ligne génère des explications sur l’informatique.',
-      'يبحث LabVision عن أنماط في الصور على جهازك. ويولّد النموذج السحابي شروحات لمفاهيم الحاسوب.'),
+      'LabVision finds visual patterns in images on your device. The optional cloud model answers general questions.',
+      'LabVision repère des motifs dans les images sur votre appareil. L’IA en ligne génère des réponses aux questions générales.',
+      'يبحث LabVision عن أنماط في الصور على جهازك. ويولّد النموذج السحابي إجابات عن أسئلة عامة.'),
   },
   learning: {
     match: /machine learning|apprentissage automatique|apprentissage machine|تعلم الالي|تعلم الاله|تعلم الالات/,
@@ -136,7 +147,7 @@ export const topics = {
       'تخيّل نموذجاً يفرّق بين القطط والكلاب. ندرّبه على صور مع تسمياتها ثم نختبره بصور لم يرها من قبل لنعرف إن كان قد تعلّم التمييز بينها.'),
   },
   overview: {
-    match: /demo|project|website|features|portfolio|overview|projet|site web|fonctionnalites|المشروع|الموقع|المزايا/,
+    match: /demo|(?:this|your|the|this portfolio) (?:project|website|portfolio)|features|overview|(?:ce|votre|le) (?:projet|site web)|fonctionnalites|المشروع|الموقع|المزايا/,
     answer: say(
       'This portfolio demo includes sample bookings, a dashboard, Lab AI and LabVision. Which one would you like to explore?',
       'Cette démo propose des rendez-vous fictifs, un tableau de bord, Lab AI et LabVision. Que souhaitez-vous explorer ?',

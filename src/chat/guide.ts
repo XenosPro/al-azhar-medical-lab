@@ -1,4 +1,4 @@
-import { focusFor, matchesConcept, type Focus } from './concepts.ts'
+import { matchesConcept } from './concepts.ts'
 import { say, topics, type Language, type Topic } from './topics.ts'
 
 export type ChatLine = { role: 'user' | 'assistant', content: string }
@@ -6,12 +6,12 @@ export type Memory = {
   language: Language
   topic?: Topic | 'technical'
   detail?: boolean
-  focus?: Focus | null
   history: ChatLine[]
 }
 export type Turn = {
   next: Memory
   fallback: string
+  localOnly?: true
   technical?: true
 }
 
@@ -46,7 +46,7 @@ const advice = say(
   'I cannot give medical advice or interpret personal results. Please speak with a qualified healthcare professional.',
   'Je ne peux pas poser de diagnostic ni interpréter vos résultats personnels. Consultez un professionnel de santé.',
   'لا يمكنني تشخيص حالتك أو تفسير نتائجك الشخصية. يرجى استشارة مختص في الرعاية الصحية.')
-const privacy = say(
+export const privacy = say(
   'Please ask a short question without personal details.',
   'Posez une question courte sans données personnelles, s’il vous plaît.',
   'اطرح سؤالاً قصيراً دون معلومات شخصية من فضلك.')
@@ -57,7 +57,7 @@ const help = say(
 const followUp = /compare|comparaison|قارن|\b(yes|sure|more|it|that|those|these|then|example|simpl\w*|elaborate|details?|another|again|easier|explain|mean|oui|volontiers|ca|cela|plus|ensuite|exemple|davantage|continue|pareil|facile|autre|vulgarise|comment|pourquoi|explique\w*|how|why|them)\b|نعم|اجل|اكيد|ايه|زيد|وضح|اشرح|بسط|مثال|كيف|لماذا|المزيد|اكثر|تابع|بعدها|ذلك|هذا|فهمت|فهمني|لم افهم|يعني|دوره|انظر|ممكن|كمل/
 const switchLanguage = /\b(arabic|arabe|french|francais|english|anglais)\b|بالعربي|بالفرنسي|بالانجليزي|^(عربي|فرنسي|انجليزي)/
 // Exclude تطبيق (application) and طبيعي (natural) from the Arabic medical stem.
-const sensitiveDomain = /pregnan|allerg|covid|hiv\b|asthma|insulin|malaria|مريض|حامل|الانسولين|سرطان|دواء|\b(health|lab|hospital|doctor|drugs?|blood|cells?|patients?|disease|cancer|kidney|clinical|diabet\w*|test|medical\w*|sante|soins|sang|patient\w*|maladie|labo\w*|depistage|result\w*)\b|الصحه|مرض|طبي(?!ق|ع)|خلايا|الدم(?!اغ)|الكلي|تحليل|مخبر|السكري/
+export const sensitiveDomain = /pregnan|allerg|covid|hiv\b|asthma|insulin|malaria|مريض|حامل|الانسولين|سرطان|دواء|\b(health|lab|hospital|doctor|drugs?|blood|cells?|patients?|disease|cancer|kidney|clinical|diabet\w*|test|medical\w*|sante|soins|sang|patient\w*|maladie|labo\w*|depistage|result\w*)\b|الصحه|مرض|طبي(?!ق|ع)|خلايا|الدم(?!اغ)|الكلي|تحليل|مخبر|السكري/
 const technicalFallback = say(
   'I don’t have a reliable answer yet. Could you ask about one specific part or try a question about algorithms?',
   'Je n’ai pas de réponse fiable pour le moment. Pouvez-vous préciser un point ou poser une question sur les algorithmes ?',
@@ -90,8 +90,14 @@ export function plan(question: string, memory: Memory): Turn {
   const next = { ...memory, language }
   const respond = (copy: ReturnType<typeof say>): Turn => ({ next, fallback: copy[language] })
   // Never add a sensitive turn to the short history or pass it to inference.
-  if (question.length > 400 || personal.test(q)) return { next: fresh(language), fallback: privacy[language] }
-  if (clinical.test(q)) return { next: fresh(language), fallback: advice[language] }
+  if (question.length > 400 || personal.test(q)) return { next: fresh(language), localOnly: true, fallback: privacy[language] }
+  if (clinical.test(q)) return { next: fresh(language), localOnly: true, fallback: advice[language] }
+  if (/^(?:(?:hi|hey|hello|bonjour|salut|سلام|اهلا)[, ،!]+)?(?:how are you|how s it going|comment (?:ca va|vas[- ]tu|allez[- ]vous)|ca va|كيف حالك|واش راك|لاباس)[ !؟?.]*$/.test(q)) {
+    return { next: fresh(language), localOnly: true, fallback: say(
+      'I’m ready to help! What are you curious about today?',
+      'Ça va bien, merci ! De quoi voulez-vous discuter ?',
+      /واش|لاباس/.test(q) ? 'لاباس، يعطيك الصحة! واش حاب تعرف اليوم؟' : 'بخير، شكراً! ماذا تحب أن تعرف اليوم؟')[language] }
+  }
   if (/^(hello|hi|hey|bonjour|salut|bonsoir|مرحبا|اهلا|السلام عليكم|سلام)[ !؟?.]*$/.test(q)) {
     return respond(say('Hello! ' + help.en, 'Bonjour ! ' + help.fr, 'أهلاً بك! ' + help.ar))
   }
@@ -104,7 +110,7 @@ export function plan(question: string, memory: Memory): Turn {
   }
 
   const previous = memory.topic
-  const translation = switchLanguage.test(q)
+  const translation = switchLanguage.test(q) || /دارجه|دارج|بالجزائري/.test(q)
   const follow = followUp.test(q)
   const guest = previous === 'booking' && /guest|account|compte|invite|زائر|حساب/.test(q)
   const explicit = keys.find(key => topics[key].match.test(q))
@@ -115,9 +121,13 @@ export function plan(question: string, memory: Memory): Turn {
   if (guest) topic = 'booking'
   else if (!explicit && previous && previous !== 'technical') {
     if (previous === 'services' && affirmative) topic = 'booking'
-    else if ((translation || follow || refersBack) && (!tech || refersBack)) topic = previous
+    else if ((translation || refersBack || (follow && !/^(?:how (?:do|does|can|is)|why (?:is|are|do|does)|comment (?:faire|fonctionne)|كيف (?:يعمل|تعمل)) /.test(q))) && (!tech || refersBack)) topic = previous
   }
   if (topic) {
+    if (topic === 'detection' && /دارج|بالجزائري/.test(q)) {
+      return { next: { language, topic, detail: true, history: [] },
+        fallback: 'تخيّل نوريولك صور بزاف ونقولولك واش كاين في كل وحدة. الموديل يتعلّم من الأمثلة باش يفرّق بين الصور. يقدر يغلط، لهذا الديمو ما يديرش تشخيص.' }
+    }
     const item = topics[topic]
     const detail = 'more' in item && (guest || (topic === previous && (translation ? memory.detail : follow))
       || (topic !== 'booking' && /how does|how do they|comment fonctionne|comment marche|كيف يعمل|كيف تشتغل/.test(q)))
@@ -129,9 +139,8 @@ export function plan(question: string, memory: Memory): Turn {
     const continuing = previous === 'technical' && (refersBack || /compare|comparaison|قارن/.test(q) || (!tech && (follow || translation)))
     const history = continuing ? memory.history : []
     const lines = [...history, user]
-    const focus = focusFor(q, continuing ? memory.focus ?? undefined : undefined, translation)
     return {
-      next: { language, topic: 'technical', history: lines, focus },
+      next: { language, topic: 'technical', history: lines },
       fallback: exampleFor(lines)[language],
       technical: true,
     }

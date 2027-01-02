@@ -1,19 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
-import { finish, fresh, plan, type Turn } from './guide'
-import { explain, intent } from './cloud'
+import { finish, fresh, type Turn } from './guide'
+import { explain, prepare, type Conversation } from './cloud'
 import type { Language } from './topics'
 
 type Mode = 'standard' | 'confirm' | 'ready' | 'failed'
 
 export function useLocalChat(append: (text: string) => void, initial: Language) {
   const [language, setLanguage] = useState(initial)
-  const memory = useRef(fresh(initial))
+  const memory = useRef<Conversation>(fresh(initial))
   const [mode, setMode] = useState<Mode>('standard')
   const [busy, setBusy] = useState(false)
   const pending = useRef<{ turn: Turn, controller: AbortController } | null>(null)
 
-  function reply(turn: Turn, generated?: string) {
-    const { memory: context, text } = finish(turn, generated)
+  function reply({ memory: context, text }: { memory: Conversation, text: string }) {
+    setLanguage(context.language)
     memory.current = context
     pending.current = null
     setBusy(false)
@@ -29,7 +29,8 @@ export function useLocalChat(append: (text: string) => void, initial: Language) 
     const job = pending.current
     pending.current = null
     job?.controller.abort()
-    if (job && reason !== 'close') reply(job.turn)
+    if (job && reason !== 'close') reply(finish(job.turn))
+    memory.current = fresh(language)
     if (reason === 'close') {
       memory.current = fresh(initial)
       setLanguage(initial)
@@ -41,23 +42,22 @@ export function useLocalChat(append: (text: string) => void, initial: Language) 
   function start() {
     if (mode !== 'confirm') return
     // No pre-consent conversation may influence a cloud request.
-    if (memory.current.topic === 'technical') memory.current = fresh(language)
+    memory.current = fresh(language)
     setMode('ready')
   }
 
   async function ask(question: string) {
     if (pending.current) return
-    const turn = plan(question, memory.current)
+    const { turn, request } = prepare(question, memory.current, mode === 'ready')
     setLanguage(turn.next.language)
-    const request = mode === 'ready' ? intent(turn) : null
-    if (!request) return reply(turn)
+    if (!request) return reply(finish(turn))
     const controller = new AbortController()
     pending.current = { turn, controller }
     setBusy(true)
     const timer = window.setTimeout(() => controller.abort(), 15000)
     try {
-      const text = await explain(request, controller.signal)
-      if (pending.current?.controller === controller) reply(turn, text)
+      const result = await explain(request, controller.signal)
+      if (pending.current?.controller === controller) reply(result)
     } catch {
       if (pending.current?.controller === controller) stop('failed')
     } finally {
