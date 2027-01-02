@@ -1,9 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { finish, fresh, type Turn } from './guide'
 import { explain, prepare, type Conversation } from './cloud'
 import type { Language } from './topics'
-
-type Mode = 'standard' | 'confirm' | 'ready' | 'failed'
+import { chooseMode, cloudEnabled, openingMode, preferenceKey, type Mode } from './preference'
 
 export function useLocalChat(append: (text: string) => void, initial: Language) {
   const [language, setLanguage] = useState(initial)
@@ -25,30 +24,46 @@ export function useLocalChat(append: (text: string) => void, initial: Language) 
     pending.current = null
   }, [])
 
-  function stop(reason: 'standard' | 'failed' | 'close' = 'standard') {
+  function stop(reason: 'standard' | 'failed' | 'close' | 'revoked' = 'standard') {
     const job = pending.current
     pending.current = null
     job?.controller.abort()
     if (job && reason !== 'close') reply(finish(job.turn))
-    memory.current = fresh(language)
-    if (reason === 'close') {
-      memory.current = fresh(initial)
-      setLanguage(initial)
-    }
+    memory.current = fresh(reason === 'close' ? initial : language)
+    if (reason === 'close') setLanguage(initial)
     setBusy(false)
-    setMode(reason === 'failed' ? 'failed' : 'standard')
+    if (reason === 'standard') setMode(chooseMode(false))
+    else setMode(reason === 'failed' ? 'failed' : 'standard')
+  }
+
+  const onPreferenceChange = useEffectEvent((event: StorageEvent) => {
+    if (event.key !== null && event.key !== preferenceKey) return
+    // Never silently upgrade an open guided conversation from another tab.
+    if ((mode === 'ready' || mode === 'temporary') && openingMode() !== 'ready') stop('revoked')
+  })
+
+  useEffect(() => {
+    const changed = (event: StorageEvent) => onPreferenceChange(event)
+    window.addEventListener('storage', changed)
+    return () => window.removeEventListener('storage', changed)
+  }, [])
+
+  function open() {
+    setMode(openingMode())
   }
 
   function start() {
     if (mode !== 'confirm') return
     // No pre-consent conversation may influence a cloud request.
     memory.current = fresh(language)
-    setMode('ready')
+    setMode(chooseMode(true))
   }
 
   async function ask(question: string) {
     if (pending.current) return
-    const { turn, request } = prepare(question, memory.current, mode === 'ready')
+    const enabled = cloudEnabled(mode)
+    if (mode === 'ready' && !enabled) stop('revoked')
+    const { turn, request } = prepare(question, memory.current, enabled)
     setLanguage(turn.next.language)
     if (!request) return reply(finish(turn))
     const controller = new AbortController()
@@ -65,5 +80,5 @@ export function useLocalChat(append: (text: string) => void, initial: Language) 
     }
   }
 
-  return { language, mode, busy, ask, start, stop, confirm: () => setMode('confirm') }
+  return { language, mode, busy, open, ask, start, stop, confirm: () => setMode('confirm') }
 }

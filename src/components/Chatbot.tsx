@@ -32,6 +32,8 @@ export default function Chatbot() {
       ai.stop('close')
       setInput('')
       setMessages([initialMessage])
+    } else {
+      ai.open()
     }
     setIsOpen(!isOpen)
   }
@@ -138,13 +140,13 @@ export default function Chatbot() {
             {ai.mode === 'confirm' && <>
               {t.notice}
               <br />
-              <button onClick={ai.start}>{t.load}</button> · <button onClick={() => ai.stop()}>{t.cancel}</button>
+              <button onClick={ai.start}>{t.load}</button> · <button onClick={() => ai.stop()}>{t.stop}</button>
             </>}
-            {ai.mode === 'ready' && <>
-              {t.active} · {t.clear} · <button onClick={() => ai.stop()}>{t.stop}</button>
+            {(ai.mode === 'ready' || ai.mode === 'temporary') && <>
+              {ai.mode === 'temporary' ? t.once : t.active} · {t.clear} · <button onClick={() => ai.stop()}>{t.stop}</button>
             </>}
             {ai.mode === 'failed' && <>
-              {t.error} · {t.standard} · <button onClick={ai.confirm}>{t.retry}</button>
+              {t.error} · <button onClick={() => ai.stop()}>{t.stop}</button> · <button onClick={ai.confirm}>{t.retry}</button>
             </>}
           </div>
         </section>

@@ -6,7 +6,7 @@ Run `npm ci` and `npm run dev` without an environment file. Only the Vite fronte
 
 - Choose Patient Sign In → Enter demo to explore a fictional patient and the admin dashboard. Registration opens the same sample profile. No credentials are required.
 - Try booking as a guest or a sample patient. Only the service, date and time are selectable. Appointments and status changes live in this page's memory. Reload to reset.
-- Lab AI switches between two read-only examples with illustrative percentages. The chat starts with guided replies and offers optional Cloudflare Workers AI explanations. Closing it clears messages. LabVision still runs the real TensorFlow.js model locally. Use only nonclinical sample images.
+- Lab AI switches between two read-only examples with illustrative percentages. The chat offers local guided replies and remembers an optional Cloudflare Workers AI choice in this browser. Closing it clears messages. LabVision still runs the real TensorFlow.js model locally. Use only nonclinical sample images.
 - The demo never connects to Supabase, Render or Gemini. Original Pexels imagery and Google Fonts still use external asset requests. Hosting logs may include ordinary request metadata.
 - The branch uses a dedicated preview Worker and leaves the production app and database alone. Do not use it to accept real appointment requests.
 
@@ -15,9 +15,9 @@ Run `npm ci` and `npm run dev` without an environment file. Only the Vite fronte
 Open **Ask us**. The assistant uses the browser language for the welcome and quick questions (English, French or Arabic). It follows the language of subsequent messages and supports explicit switches such as “Et en arabe ?”. Each bubble uses its own reading direction. Closing the chat clears the conversation, including the short context used for follow-ups.
 
 - **Standard mode** works immediately. The guide in `src/chat/topics.ts` contains the project facts and short educational explanations in all three languages. A question like “How can I book?” followed by “Do I need an account?” opens the guest instructions. Some Algerian Arabic expressions are recognized. Language and intent detection use heuristics, so ambiguous and mixed-language messages may be misunderstood.
-- **Optional cloud AI** starts only after **Try cloud AI** → **Enable AI**. No model download is required. Mistral Small 3.1 answers open-ended questions, follows language switches and can attempt Algerian Darija. The assistant uses the local guide for recognized lab and demo topics.
+- **Optional cloud AI** requires a one-time choice on this site in each browser profile. Select **Enable AI & remember** in the chat footer to make cloud AI the default. Until then, questions use guided replies. Select **Use guided replies** to revoke the choice, including in other open tabs. You can opt back in via **Try cloud AI**. No model download is required. Mistral Small 3.1 answers open-ended questions, follows language switches and can attempt Algerian Darija. The assistant uses the local guide for recognized lab and demo topics.
 - **Privacy.** After opt-in the browser sends Cloudflare the current screened question as text, the language and at most two previous AI replies. Replies may paraphrase previous questions. Earlier visitor messages, guided replies and page data are never attached as history. Cloudflare also receives network metadata including the IP address. The shared heuristic filter in `cloudflare/filter.js` rejects suspected personal and medical details before transmission and again before inference. It can miss sensitive wording or block safe questions. Use fictional examples only. Stay in guided mode to keep chat processing on-device.
-- **Memory.** Context exists in page memory. Local lab responses, blocked questions, “new topic” and disabling cloud AI clear the AI context. Closing clears the transcript and returns to guided mode. Clearing local state cannot recall requests already sent.
+- **Memory.** Context exists in page memory. Local lab responses, blocked questions, “new topic” and disabling cloud AI clear the AI context. Closing clears the transcript. Only a versioned mode preference is saved in local storage. Anyone sharing this browser profile inherits that choice. Clearing site data resets it. If storage is blocked, opt-in lasts only for the current chat. Clearing local state cannot recall requests already sent.
 - **Failure handling.** A timeout, network error, rate limit or AI service failure restores guided mode. Closing the chat or switching off AI aborts pending fetches. Invalid replies are discarded. This demo cannot book real visits, interpret results or give medical advice.
 
 #### Preview Worker
@@ -34,7 +34,7 @@ Run `node --test tests/*.test.mjs` on Node 24, then `npm run lint` and `npm run 
 
 1. Open the branch preview and ask “What is LabVision?” or “Comment prendre rendez-vous ?”. No AI request should appear.
 2. Enable cloud AI and ask “Why does the Moon change shape?”, “Use a ball and a lamp”, “Et en français ?” and “واش تقدر تشرحلي بالدارجة؟”. Inspect the current question, language and recent assistant replies. Check that “My name is Test” and “فسّر تحاليلي” make no request and clear AI context.
-3. Close the chat during generation, reopen it and check that guided mode returns. Block the Worker request to verify the fallback and retry controls.
+3. Close the chat during generation. Reopen and reload to check cloud mode persists without messages. Select **Use guided replies** and verify the next chat stays local. Block the Worker request to verify fallback and retry.
 
 ## Original application
 
