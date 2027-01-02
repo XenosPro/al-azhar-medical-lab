@@ -1,4 +1,4 @@
-import { matchesConcept } from './concepts.ts'
+import { focusFor, matchesConcept, type Focus } from './concepts.ts'
 import { say, topics, type Language, type Topic } from './topics.ts'
 
 export type ChatLine = { role: 'user' | 'assistant', content: string }
@@ -6,6 +6,7 @@ export type Memory = {
   language: Language
   topic?: Topic | 'technical'
   detail?: boolean
+  focus?: Focus | null
   history: ChatLine[]
 }
 export type Turn = {
@@ -55,7 +56,8 @@ const help = say(
   'يمكنني مساعدتك في الحجز والتحاليل والذكاء الاصطناعي. جرّب سؤال «كيف يعمل LabVision؟»')
 const followUp = /compare|comparaison|قارن|\b(yes|sure|more|it|that|those|these|then|example|simpl\w*|elaborate|details?|another|again|easier|explain|mean|oui|volontiers|ca|cela|plus|ensuite|exemple|davantage|continue|pareil|facile|autre|vulgarise|comment|pourquoi|explique\w*|how|why|them)\b|نعم|اجل|اكيد|ايه|زيد|وضح|اشرح|بسط|مثال|كيف|لماذا|المزيد|اكثر|تابع|بعدها|ذلك|هذا|فهمت|فهمني|لم افهم|يعني|دوره|انظر|ممكن|كمل/
 const switchLanguage = /\b(arabic|arabe|french|francais|english|anglais)\b|بالعربي|بالفرنسي|بالانجليزي|^(عربي|فرنسي|انجليزي)/
-const sensitiveDomain = /pregnan|allerg|covid|hiv\b|asthma|insulin|malaria|مريض|حامل|الانسولين|سرطان|دواء|\b(health|lab|hospital|doctor|drugs?|blood|cells?|patients?|disease|cancer|kidney|clinical|diabet\w*|test|medical\w*|sante|soins|sang|patient\w*|maladie|labo\w*|depistage|result\w*)\b|الصحه|مرض|طبي|خلايا|الدم|الكلي|تحليل|مخبر|السكري/
+// Exclude تطبيق (application) and طبيعي (natural) from the Arabic medical stem.
+const sensitiveDomain = /pregnan|allerg|covid|hiv\b|asthma|insulin|malaria|مريض|حامل|الانسولين|سرطان|دواء|\b(health|lab|hospital|doctor|drugs?|blood|cells?|patients?|disease|cancer|kidney|clinical|diabet\w*|test|medical\w*|sante|soins|sang|patient\w*|maladie|labo\w*|depistage|result\w*)\b|الصحه|مرض|طبي(?!ق|ع)|خلايا|الدم(?!اغ)|الكلي|تحليل|مخبر|السكري/
 const technicalFallback = say(
   'I don’t have a reliable answer yet. Could you ask about one specific part or try a question about algorithms?',
   'Je n’ai pas de réponse fiable pour le moment. Pouvez-vous préciser un point ou poser une question sur les algorithmes ?',
@@ -127,8 +129,9 @@ export function plan(question: string, memory: Memory): Turn {
     const continuing = previous === 'technical' && (refersBack || /compare|comparaison|قارن/.test(q) || (!tech && (follow || translation)))
     const history = continuing ? memory.history : []
     const lines = [...history, user]
+    const focus = focusFor(q, continuing ? memory.focus ?? undefined : undefined, translation)
     return {
-      next: { language, topic: 'technical', history: lines },
+      next: { language, topic: 'technical', history: lines, focus },
       fallback: exampleFor(lines)[language],
       technical: true,
     }

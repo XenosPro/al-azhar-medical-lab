@@ -1,26 +1,11 @@
-import { labels } from './concepts.ts'
-import { normalize, type Turn } from './guide.ts'
+import type { Turn } from './guide.ts'
 
 const endpoint = 'https://al-azhar-chat-preview.anisabdess01.workers.dev/chat'
 
 export function intent(turn: Turn) {
-  if (!turn.technical) return null
-  const questions = turn.next.history.filter(line => line.role === 'user').map(line => normalize(line.content))
-  const q = questions.at(-1) ?? ''
-  const current = labels(q)
-  const last = questions.slice(0, -1).reverse().map(labels).find(list => list.length)
-  const [topic, second] = current.length ? current : last ?? []
-  if (!topic) return null
-  const compare = /compar|difference|\bvs\b|differ|فرق|قارن/.test(q)
-  const related = second ?? (compare && last?.[0] !== topic ? last?.[0] : null) ?? null
-  const style = compare && related ? 'compare'
-    : /example|exemple|مثال/.test(q) ? 'example'
-    : /simpl|easier|facile|بسط|بسيط/.test(q) ? 'simpler'
-    : /why|pourquoi|لماذا/.test(q) ? 'why'
-    : /limit|drawback|inconvenient|عيوب|حدود/.test(q) ? 'limits'
-    : /use |utilis|استعمال|استخد/.test(q) ? 'use'
-    : /more|detail|how|comment|plus|كيف|تفصيل|زيد/.test(q) ? 'detail' : 'explain'
-  return { language: turn.next.language, topic, related, style }
+  const { language, focus } = turn.next
+  if (!turn.technical || !focus) return null
+  return { language, ...focus }
 }
 
 export async function explain(request: NonNullable<ReturnType<typeof intent>>, signal: AbortSignal) {

@@ -103,3 +103,29 @@ test('preflight accepts the preview and missing bindings fail closed', async () 
   assert.equal((await send(body, ok)).status, 503)
   assert.equal((await send(body, {})).status, 503)
 })
+
+test('long follow-ups retain the topic and example style across language switches, then reset', () => {
+  let memory = fresh()
+  for (const [question, language, style, response] of [
+    ['What is a neural network?', 'en', 'explain', 'A neural network learns patterns.'],
+    ['Can you give an example?', 'en', 'example', 'One example is a speech recognizer.'],
+    ['Et en français ?', 'fr', 'example', 'Un exemple est la reconnaissance vocale.'],
+    ['بالعربية من فضلك', 'ar', 'example', 'من الأمثلة التعرّف على الكلام.'],
+  ]) {
+    const turn = plan(question, memory)
+    assert.deepEqual(intent(turn), { topic: 'network', related: null, language, style })
+    memory = finish(turn, response).memory
+  }
+  assert.equal(memory.history.length, 4)
+  assert.equal(plan('How do I book?', memory).next.focus, undefined)
+  assert.equal(intent(plan('Et en français ?', fresh())), null)
+})
+
+test('Arabic application examples and natural language stay distinct from medical requests', () => {
+  const q = plan('ما هي تطبيقات معالجة اللغة الطبيعية؟', fresh())
+  assert.equal(intent(q)?.topic, 'nlp')
+  const example = 'تستخدم تطبيقات الهاتف نماذج اللغة لفهم الكلام.'
+  assert.equal(finish(q, example).text, example)
+  assert.equal(intent(plan('ما هي التطبيقات الطبية للذكاء الاصطناعي؟', fresh())), null)
+  assert.equal(intent(plan('هل يستطيع الذكاء الاصطناعي تفسير تقرير طبي؟', fresh())), null)
+})
