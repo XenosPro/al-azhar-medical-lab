@@ -51,13 +51,13 @@ export default {
       const { success } = await env.LIMITER.limit({ key: 'azhar-preview' })
       if (!success) return empty(429)
       const subject = concepts[topic] + (related ? ' and ' + concepts[related] : '')
-      const result = await env.AI.run('@cf/google/gemma-4-26b-a4b-it', {
+      const result = await env.AI.run('@cf/mistralai/mistral-small-3.1-24b-instruct', {
         messages: [
           { role: 'system', content: 'Teach computing to a beginner. Reply only in ' + languages[language] +
             '. Use two short complete sentences in plain text. No lists, links, personal details, health topics or medical advice.' },
           { role: 'user', content: styles[style] + ' (' + subject + ').' },
         ],
-        temperature: 0.3, max_tokens: 180, store: false,
+        temperature: 0.3, max_tokens: 180,
       })
       const text = result?.response ?? result?.choices?.[0]?.message?.content
       if (typeof text !== 'string' || !text.trim() || text.length > 1200) return empty(502)

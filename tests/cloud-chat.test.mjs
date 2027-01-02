@@ -58,8 +58,8 @@ test('the only outgoing request carries labels without cookies or referrer', asy
 
 test('the worker accepts all client concepts and builds its own prompt', async () => {
   const env = { ...ok, AI: { run: async (model, input) => {
-    assert.ok(model.startsWith('@cf/'))
-    assert.equal(input.store, false)
+    assert.equal(model, '@cf/mistralai/mistral-small-3.1-24b-instruct')
+    assert.equal(input.max_tokens, 180)
     assert.equal(input.messages.length, 2)
     assert.equal(input.messages[0].role, 'system')
     assert.ok(!JSON.stringify(input).includes('Alex'))
@@ -93,4 +93,13 @@ test('rate limit and service failures are generic, with guided fallback', async 
   await assert.rejects(explain(body, new AbortController().signal))
   const turn = plan('What is a computer?', fresh())
   assert.equal(finish(turn).text, turn.fallback)
+})
+
+test('preflight accepts the preview and missing bindings fail closed', async () => {
+  const preflight = await worker.fetch(new Request('https://example.org/chat', { method: 'OPTIONS', headers: { Origin: origin } }), {})
+  assert.equal(preflight.status, 204)
+  assert.equal(preflight.headers.get('access-control-allow-origin'), origin)
+  assert.equal(preflight.headers.get('access-control-allow-methods'), 'POST')
+  assert.equal((await send(body, ok)).status, 503)
+  assert.equal((await send(body, {})).status, 503)
 })
